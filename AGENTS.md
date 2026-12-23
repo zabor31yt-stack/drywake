@@ -7,3 +7,6 @@
 5. No keys, passwords or server addresses in files.
 6. World, art, names and texts are our own. Nothing from Fallout. Code taken from FOnline keeps its MIT license.
 7. Game interface is English only.
+8. `main` holds only accepted work. Nobody commits to it directly or rewrites its history.
+9. Each change gets its own branch, `claude/...` or `codex/...`, and a pull request that says what changed and what was not tested.
+10. The other assistant reviews in the pull request. The author decides on merging.

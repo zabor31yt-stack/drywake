@@ -15,11 +15,22 @@ Working rules for assistants: `AGENTS.md`. Current review task: `REVIEW.md`.
 - FOnline Engine and FOnline: The Life After code is MIT licensed. Keep the license text with any code taken from it.
 - No keys, passwords or server addresses in the repository.
 
+## Versions
+- `main`: the accepted version. Tag `v1-old-town` is the first town on the engine.
+- `claude/...`: work in progress by Claude, one pull request per change.
+
 ## Works now
-Shared town, walking and running for action points, one person per hex, cursor shooting with hit chance and aimed body shots, enemies shared by everyone, death and return to the clinic, chat, touch stick.
+Headland map with a shelter, a village, a bar and a trader. Six heroes, two kinds of scorpions, a raider. Searching bodies and chests, a bag, beer, bandages. Walking and running for action points, one person per hex, aimed shots, death and the healer. The camera moves at the screen edges and does not follow the hero. Touch stick, full screen, reconnect.
+
+## Where things are
+- `game/scripts/`: server and client rules. `game/maps/DrywakeTown2.fomap`: the current map.
+- `game/art2/`: current pictures. `game/art/`: pictures of the old town, kept for history.
+- `game/art-src/`: C programs that render figures and scenery. `game/tools/map2.py` lays out the map, `pack2.py` packs figures. Paths inside the tools point at the build machine.
+- `game/page/look.js`: the art switch. It reads files the player picks on their own computer and shows them only in that browser. The repository has the file reader with its colour table and a list of file names, no Fallout pictures.
+- `docs/frames/`: library of character frames.
 
 ## Next
-1. Inventory, loot crates, the water quest and the harpoon rifle from the prototype.
-2. Characters that survive a server restart, accounts.
-3. Sound, day and night light.
-4. Phone app and Windows or macOS installer builds.
+1. Two people on the new map, a real phone, the big scorpion and chests.
+2. Scenery that is still ours in both views: cliffs, huts, tents, fences, the bar.
+3. Characters that survive a server restart, accounts.
+4. Sound, phone app, Windows and macOS installers.
