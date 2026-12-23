@@ -347,6 +347,7 @@ bool CanSee(Critter foe)
 string AimText(Critter foe, int part)
 {
     int d = Game.GetDistance(Chosen.Hex, foe.Hex);
+    if (InTown(Chosen.Hex)) { return "leave town first"; }
     if (d > GunRange) { return "too far"; }
     if (!CanSee(foe)) { return "no clear shot"; }
     return "" + HitChance(d, part, false) + "%";
@@ -358,7 +359,7 @@ void Fire(Critter foe, int part)
 {
     HaveDest = false;
     int cost = Chosen.Mag <= 0 ? ReloadCost : GunCost + (part > 0 ? AimCost : 0);
-    if (NextShot > Now || (Chosen.Ap < cost && Game.GetDistance(Chosen.Hex, foe.Hex) <= GunRange)) {
+    if (NextShot > Now || (Chosen.Ap < cost && !InTown(Chosen.Hex) && Game.GetDistance(Chosen.Hex, foe.Hex) <= GunRange)) {
         // not ready yet: the shot waits for action points
         WaitFoe = foe.Id;
         WaitPart = part;

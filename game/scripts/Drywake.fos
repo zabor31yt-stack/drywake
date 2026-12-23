@@ -321,6 +321,10 @@ void Attack(Player player, ident targetId, int part)
     int aimed = part < 0 || part > 4 ? 0 : part;
     int cost = GunCost + (aimed > 0 ? AimCost : 0);
     int dist = Game.GetDistance(me.Hex, target.Hex);
+    if (InTown(me.Hex)) {
+        player.ClientCall.Note("No shooting from inside the town.");
+        return;
+    }
     if (dist > GunRange) {
         player.ClientCall.Note("Too far.");
         return;
