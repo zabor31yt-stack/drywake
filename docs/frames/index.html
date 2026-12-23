@@ -75,7 +75,7 @@ function paint(){const wide=cv.clientWidth||800,k=Math.max(1,Math.min(zoom,wide/
  if(o)line(o.h,-W,W,'rgba(40,70,120,.8)');
  if(view==='side'){put(own,-gap,1);put(ori,gap,1)}else if(view==='over'){put(own,0,1);put(ori,0,.55)}else if(view==='ours')put(own,0,1);else put(ori,0,1);
  g.setTransform(dpr,0,0,dpr,0,0);g.font='600 13px system-ui,sans-serif';g.fillStyle='#2b241c';g.textAlign='center';
- if(side){g.fillText('Наш',wide/2-gap*k,H-8);g.fillText(ori?'Оригинал':'Оригинал: добавь архивы ниже',wide/2+gap*k,H-8)}
+ if(side){g.fillText('Наш',wide/2-gap*k,H-8);g.fillText(ori?'Оригинал':'Оригинал: нужен архив',wide/2+gap*k,H-8)}
  $('fr').textContent=own?`Кадр ${t%own.n+1} из ${own.n}`+(ori&&ori.n!==own.n?`, в оригинале ${ori.n}`:'')+`, сторона ${dir+1} из 6`:''}
 const word=(a,b)=>{const d=Math.round((a/b-1)*100);return Math.abs(d)<=5?'<span class="ok">совпадает</span>':`<span class="bad">${d>0?'+':''}${d}%</span>`};
 function caps(){const m=mvs(cur)[mv],o=ORIG[orig],om=o?.mv[mv],same=om&&om[0]===cur.n[mv];
@@ -84,7 +84,7 @@ function caps(){const m=mvs(cur)[mv],o=ORIG[orig],om=o?.mv[mv],same=om&&om[0]===
 async function show(){const me=++tok,M=mvs(cur);if(mv>=M.length)mv=1;chips($('mv'),M.map((m,i)=>[i,m[0]]),mv,k=>{mv=k;t=0;show()});
  chips($('vw'),[['side','Рядом'],['over','Поверх'],['ours','Наш'],['orig','Оригинал']],view,k=>{view=k;show()});chips($('zm'),[[2,'×2'],[3,'×3'],[4,'×4']],zoom,k=>{zoom=k;show()});
  for(const b of $('pk').children)b.setAttribute('aria-pressed',b.dataset.i===cur.id);
- let a=null,b=null;try{a=await ourSet(cur,mv)}catch{}try{b=await origSet(orig,M[mv],mv===1||(mv===2&&!cur.bug))}catch{}if(me!==tok)return;own=a;ori=b;caps();table();paint()}
+ let a=null,b=null;try{a=await ourSet(cur,mv)}catch{}try{b=await origSet(orig,M[mv],mv===1||(mv===2&&!cur.bug))}catch(x){if(me===tok)$('st').textContent='Оригинал не открылся: '+x.message+'.'}if(me!==tok)return;own=a;ori=b;caps();table();paint()}
 function table(){const tb=$('tb');tb.textContent='';const M=mvs(cur),o=ORIG[orig];M.forEach((m,i)=>{const tr=el('tr',{},tb);tr.setAttribute('aria-current',i===mv);const b=el('button',{textContent:m[0]},el('td',{},tr));b.onclick=()=>{mv=i;t=0;show();cv.scrollIntoView({block:'nearest',behavior:'smooth'})};const n=cur.n[i],q=o?.mv[i]?.[0];el('td',{className:'n',textContent:n||'нет'},tr);el('td',{className:'n',textContent:q||'нет файла'},tr);el('td',{innerHTML:!n||!q?'':n===q?'<span class="ok">совпадает</span>':Math.abs(n-q)===1?'разница в 1 кадр':'<span class="bad">отличается</span>'},tr);el('td',{textContent:m[2]},tr)})}
 function sizes(){const tb=$('sz');tb.textContent='';for(const c of CH){const o=ORIG[c.o],tr=el('tr',{},tb),b=el('button',{textContent:c.name},el('td',{},tr));b.onclick=()=>{pick(c)};el('td',{textContent:name[c.o]?.[1]||c.o},tr);el('td',{className:'n',textContent:c.sh+' × '+c.sw},tr);el('td',{className:'n',textContent:o.h+' × '+o.w},tr);el('td',{innerHTML:'рост '+word(c.sh,o.h)},tr)}}
 function origs(){const s=$('or');s.textContent='';const have=Object.keys(db),L=have.length?have:Object.keys(ORIG);for(const k in WHO){const N=Object.keys(WHO[k][1]).filter(n=>L.includes(n));if(!N.length)continue;const g=el('optgroup',{label:WHO[k][0]},s);N.forEach(n=>el('option',{value:n,textContent:WHO[k][1][n]},g))}if(![...s.options].some(o=>o.value===orig))el('option',{value:orig,textContent:name[orig]?.[1]||orig},s);s.value=orig}
