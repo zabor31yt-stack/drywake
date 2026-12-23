@@ -1,15 +1,56 @@
+  <script src="look.js"></script>
+  <div id="dw-lost" style="display:none;position:fixed;inset:auto 0 0 0;padding:14px;text-align:center;font:16px/1.4 sans-serif;color:#fff4e2;background:#a5502f;z-index:9">Connection lost. Reconnecting...</div>
   <script>
-    // Reconnect: when the game connection is gone (sleeping tab, server restart), reload the page as soon as it is visible
+    // Reconnect: when the game connection is gone (sleeping tab, server restart), wait until the server answers, then reload
     (function () {
-      var Native = window.WebSocket, open = 0, lost = 0;
+      var Native = window.WebSocket, open = 0, lost = 0, next = 0, step = 2000, busy = false;
       window.WebSocket = new Proxy(Native, { construct: function (T, a) {
         var s = Reflect.construct(T, a);
         s.addEventListener('open', function () { open++; lost = 0; s.wasOpen = true; });
         s.addEventListener('close', function () { if (s.wasOpen) { open--; } if (open < 1) { lost = Date.now(); } });
         return s;
       } });
-      function check() { if (lost && open < 1 && !document.hidden && Date.now() - lost > 4000) { lost = 0; var n = 0; try { n = +sessionStorage.dwReload || 0; if (Date.now() - (+sessionStorage.dwAt || 0) > 60000) n = 0; sessionStorage.dwReload = n + 1; sessionStorage.dwAt = Date.now(); } catch (e) {} if (n < 5) location.reload(); else location.href = '/'; } }
+      function check() {
+        if (!lost || open > 0 || document.hidden || busy || Date.now() - lost < 4000 || Date.now() < next) { return; }
+        document.getElementById('dw-lost').style.display = 'block';
+        busy = true;
+        var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 8000);
+        fetch('/ready', { cache: 'no-store', signal: stop.signal }).then(function (r) { if (r.ok) { location.reload(); } else { throw 0; } }).catch(function () {
+          busy = false; step = Math.min(step * 1.6, 30000); next = Date.now() + step;
+        }).finally(function () { clearTimeout(timer); });
+      }
       setInterval(check, 1000);
       document.addEventListener('visibilitychange', check);
+    })();
+  </script>
+  <button id="dw-full" type="button" hidden style="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer">Full screen</button>
+  <script>
+    (function () {
+      var root = document.documentElement, btn = document.getElementById('dw-full'), off = false;
+      var canvas = document.getElementById('canvas');
+      function full() { return document.fullscreenElement || document.webkitFullscreenElement; }
+      var ask = root.requestFullscreen || root.webkitRequestFullscreen;
+      function go() { try { var p = ask.call(root, { navigationUI: 'hide' }); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} canvas.focus(); }
+      function show() { btn.hidden = !ask || !!full(); }
+      try { off = sessionStorage.getItem('dw.window') === '1'; } catch (e) {}
+      if (ask) {
+        show();
+        btn.addEventListener('click', function () { off = false; try { sessionStorage.removeItem('dw.window'); } catch (e) {} go(); });
+        // the first click in the game opens full screen; leaving it once is remembered for this tab
+        canvas.addEventListener('click', function () { if (!off && !full()) { off = true; go(); } });
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, function () {
+          if (!full()) { off = true; try { sessionStorage.setItem('dw.window', '1'); } catch (e) {} }
+          show();
+        }); });
+      }
+      // the cursor left the game (browser tabs, another window): pull it off the edge so the camera stops
+      canvas.addEventListener('mouseleave', function (e) {
+        if (!e.isTrusted || e.buttons) { return; }
+        var r = canvas.getBoundingClientRect(), pad = Math.min(r.width, r.height) * 0.15;
+        var x = Math.max(r.left + pad, Math.min(r.right - pad, e.clientX)), y = Math.max(r.top + pad, Math.min(r.bottom - pad, e.clientY));
+        var o = { clientX: x, clientY: y, screenX: x, screenY: y, bubbles: true };
+        canvas.dispatchEvent(new PointerEvent('pointermove', Object.assign({ pointerId: 1, pointerType: 'mouse' }, o)));
+        canvas.dispatchEvent(new MouseEvent('mousemove', o));
+      });
     })();
   </script>

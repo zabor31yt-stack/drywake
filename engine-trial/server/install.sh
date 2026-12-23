@@ -1,22 +1,27 @@
 #!/bin/bash
-# Installs the Drywake engine trial as two background services. Safe to run again.
+# Installs or updates Drywake as two background services. Safe to run again.
+# The new version is checked first; if it does not start, the previous one comes back.
 set -euo pipefail
 [ "$(uname -m)" = x86_64 ] || { echo "This build is for x86_64 servers only."; exit 1; }
-SRC=$(cd "$(dirname "$0")" && pwd)
-sudo systemctl stop drywake-game drywake-web 2>/dev/null || true
+SRC=$(cd "$(dirname "$0")" && pwd); D=/opt/drywake
+for f in game/server game/Resources/Scripts.fores game/Resources/Maps.fores game/Workspace/TutorialChannel.key lib/ld-linux-x86-64.so.2 web/index.html web/start.html web/FOMM_Client.wasm web/Resources-0.data web-server.py; do
+  [ -s "$SRC/$f" ] || { echo "Package is incomplete: $f"; exit 1; }
+done
+[ -z "$(find "$SRC" -type l)" ] || { echo "Links are not allowed in the package."; exit 1; }
+python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$SRC/web-server.py"
 id drywake >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin drywake
-sudo mkdir -p /opt/drywake && sudo rm -rf /opt/drywake/game /opt/drywake/web /opt/drywake/lib
-sudo cp -r "$SRC/game" "$SRC/web" "$SRC/lib" "$SRC/web-server.py" /opt/drywake/
-sudo chown -R root:root /opt/drywake && sudo chown -R drywake:drywake /opt/drywake/game && sudo chmod -R a+rX /opt/drywake
+sudo rm -rf $D.new && sudo mkdir -p $D.new
+sudo cp -r "$SRC/game" "$SRC/web" "$SRC/lib" "$SRC/web-server.py" $D.new/
+sudo chown -R root:root $D.new && sudo chown -R drywake:drywake $D.new/game && sudo chmod -R a+rX $D.new
 sudo tee /etc/systemd/system/drywake-game.service >/dev/null <<U
 [Unit]
 Description=Drywake game server
 After=network-online.target
 [Service]
 User=drywake
-WorkingDirectory=/opt/drywake/game
-ExecStart=/opt/drywake/lib/ld-linux-x86-64.so.2 --library-path /opt/drywake/lib /opt/drywake/game/server
-Restart=on-failure
+WorkingDirectory=$D/game
+ExecStart=$D/lib/ld-linux-x86-64.so.2 --library-path $D/lib $D/game/server
+Restart=always
 RestartSec=3
 MemoryMax=600M
 NoNewPrivileges=yes
@@ -28,16 +33,29 @@ sudo tee /etc/systemd/system/drywake-web.service >/dev/null <<U
 Description=Drywake web page
 [Service]
 User=drywake
-ExecStart=/usr/bin/python3 /opt/drywake/web-server.py
-Restart=on-failure
+ExecStart=/usr/bin/python3 $D/web-server.py
+Restart=always
+RestartSec=3
+MemoryMax=200M
+TasksMax=600
 NoNewPrivileges=yes
+ProtectSystem=strict
 [Install]
 WantedBy=multi-user.target
 U
-for p in 8080; do sudo iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --dport $p -j ACCEPT; done
+sudo iptables -C INPUT -p tcp --dport 8080 -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --dport 8080 -j ACCEPT
 command -v netfilter-persistent >/dev/null && sudo netfilter-persistent save >/dev/null 2>&1 || true
-sudo systemctl daemon-reload && sudo systemctl enable --now drywake-game drywake-web >/dev/null 2>&1
-sleep 6
-for s in drywake-game drywake-web; do echo "$s: $(systemctl is-active $s)"; done
-for p in 8080 4011; do timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$p" 2>/dev/null && echo "port $p: ok" || echo "port $p: not answering"; done
-echo "Open http://$(curl -s -4 --max-time 5 ifconfig.me || echo SERVER_IP):8080"
+healthy() { for i in $(seq 1 15); do sleep 2; [ "$(curl -s --max-time 4 http://127.0.0.1:8080/ready)" = ok ] && return 0; done; return 1; }
+start() { sudo systemctl daemon-reload; sudo systemctl enable drywake-game drywake-web >/dev/null 2>&1; sudo systemctl restart drywake-game drywake-web; }
+sudo systemctl stop drywake-game drywake-web 2>/dev/null || true
+sudo rm -rf $D.old; [ -d $D ] && sudo mv $D $D.old
+sudo mv $D.new $D
+start
+if healthy; then echo "UPDATED: game and page answer"; exit 0; fi
+echo "New version does not answer."
+if [ -d $D.old ]; then
+  sudo systemctl stop drywake-game drywake-web || true
+  sudo rm -rf $D.bad; sudo mv $D $D.bad; sudo mv $D.old $D; start
+  echo "Previous version is back."
+fi
+exit 1
