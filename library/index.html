@@ -55,7 +55,9 @@ function theirs(id,k,pic){const L=FILES[id].map(pic);if(!L[0])return null;const 
 let now=-1,pic=null,memo={};
 function css(id){if(!id)return'none';if(memo[id])return memo[id];const make=k=>(pic&&theirs(id,k,pic))||ours(id,k),a=make(1),b=make(2),u=a.c.toDataURL(),v=b.c.toDataURL(),hot=` ${a.x} ${a.y}, ${id===5||id===6?'crosshair':'default'}`;
  const L=[`image-set(url("${u}") 1x, url("${v}") 2x)`,`-webkit-image-set(url("${u}") 1x, url("${v}") 2x)`,`url("${u}")`];return memo[id]=L.map(x=>x+hot).find(x=>!window.CSS||CSS.supports('cursor',x))||'default'}
-function show(){if(now<0)return;const c=document.getElementById('canvas');if(c)c.style.setProperty('cursor',css(now),'important')}
+// a rule of the page, not of the canvas: the engine writes its own cursor on the canvas each time the window changes
+let rule=null;
+function show(){if(now<0)return;if(!rule){rule=document.createElement('style');document.head.append(rule)}rule.textContent='#canvas{cursor:'+css(now)+'!important}'}
 window.DWCur={FILES,ours,theirs,set(id){if(id!==now){now=id;show()}},get now(){return now},from(f){pic=f;memo={};show()}};
 })();
 </script><script>// Sounds of the game. They come only from the player's own fo_sound.zip and stay in this browser.

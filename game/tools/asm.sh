@@ -44,12 +44,15 @@ s=s.replace(k2,'''    // the game fills the whole window, sharp on dense screens
       Object.defineProperty(Module, 'foScreenWidth', { enumerable: true, get: function () { return Math.round(innerWidth * k()); } });
       Object.defineProperty(Module, 'foScreenHeight', { enumerable: true, get: function () { return Math.round(innerHeight * k()); } });
       // the engine is one step late after the window changes: tell it twice more
-      var again = 0;
-      window.addEventListener('resize', function () {
-        if (again > 0) { return; }
-        again = 1;
-        setTimeout(function () { var left = 2; (function go() { window.dispatchEvent(new Event('resize')); if (--left > 0) { setTimeout(go, 250); } else { again = 0; } })(); }, 80);
-      });
+      // the Mac opens full screen with an animation of many sizes, so count from the last of them
+      var later = [];
+      function nudge() {
+        later.forEach(clearTimeout);
+        later = [80, 350, 900, 1600].map(function (ms) { return setTimeout(function () { window.dispatchEvent(new Event('resize')); }, ms); });
+      }
+      window.addEventListener('resize', function (e) { if (e.isTrusted) { nudge(); } });
+      document.addEventListener('fullscreenchange', nudge);
+      document.addEventListener('webkitfullscreenchange', nudge);
     })();
 '''+k2)
 k3="if (event.key === 'F8') {";assert s.count(k3)==1;s=s.replace(k3,"if (event.key === 'F8' && event.ctrlKey) {",1)
