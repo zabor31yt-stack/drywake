@@ -34,10 +34,10 @@ NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 U
-for p in 8080 4011; do sudo iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --dport $p -j ACCEPT; done
+for p in 8080; do sudo iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --dport $p -j ACCEPT; done
 command -v netfilter-persistent >/dev/null && sudo netfilter-persistent save >/dev/null 2>&1 || true
 sudo systemctl daemon-reload && sudo systemctl enable --now drywake-game drywake-web >/dev/null 2>&1
 sleep 6
 for s in drywake-game drywake-web; do echo "$s: $(systemctl is-active $s)"; done
 for p in 8080 4011; do timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$p" 2>/dev/null && echo "port $p: ok" || echo "port $p: not answering"; done
-echo "If everything is ok here, open TCP 8080 and 4011 in the Oracle security list."
+echo "Open http://$(curl -s -4 --max-time 5 ifconfig.me || echo SERVER_IP):8080"

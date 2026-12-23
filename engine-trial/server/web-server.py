@@ -1,9 +1,7 @@
 """Serves the web folder and passes game connections (WebSocket) through to the game server, so one port is enough."""
 import http.server, os, functools, socket, threading
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
-START = b"""<!DOCTYPE html><meta charset=utf-8><title>Drywake engine trial</title><script>
-const s=location.protocol==='https:',p=location.port||(s?443:80);
-location.replace('/index.html?ClientNetwork.WebSocketHost='+encodeURIComponent(location.hostname)+'&Network.WebSocketPort='+p+'&Network.SecuredWebSockets='+(s?'True':'False'))</script>"""
+START = open(os.path.join(ROOT, "start.html"), "rb").read()
 def pump(a, b):
     try:
         while True:
@@ -29,6 +27,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         for s in (up, self.connection): s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         up.sendall(("GET / HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in self.headers.items()) + "\r\n").encode("latin-1"))
         t = threading.Thread(target=pump, args=(up, self.connection), daemon=True); t.start(); pump(self.connection, up); t.join(); up.close()
+    def end_headers(self):
+        if self.path.split('?')[0] != '/': self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
     def list_directory(self, path): self.send_error(404)
     def log_message(self, *a): pass
 if __name__ == "__main__":

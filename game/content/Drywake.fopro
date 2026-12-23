@@ -1,0 +1,39 @@
+[ProtoCritter]
+$Name = Drifter
+$Text engl = "Drifter"
+$Text russ = "Drifter"
+
+[ProtoCritter]
+$Name = Townsfolk
+$Text engl = "Townsfolk"
+$Text russ = "Townsfolk"
+
+[ProtoCritter]
+$Name = Hostile
+$Text engl = "Hostile"
+$Text russ = "Hostile"
+
+[ProtoItem]
+$Name = BlockTall
+$Text engl = "Wall"
+$Text russ = "Wall"
+Static = True
+IsWall = True
+HideSprite = True
+NoBlock = False
+ShootThru = False
+
+[ProtoItem]
+$Name = BlockLow
+$Text engl = "Obstacle"
+$Text russ = "Obstacle"
+Static = True
+IsScenery = True
+HideSprite = True
+NoBlock = False
+ShootThru = True
+
+[ProtoLocation]
+$Name = DrywakeLocation
+$Text engl = "Drywake"
+$Text russ = "Drywake"

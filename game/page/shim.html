@@ -1,0 +1,15 @@
+  <script>
+    // Reconnect: when the game connection is gone (sleeping tab, server restart), reload the page as soon as it is visible
+    (function () {
+      var Native = window.WebSocket, open = 0, lost = 0;
+      window.WebSocket = new Proxy(Native, { construct: function (T, a) {
+        var s = Reflect.construct(T, a);
+        s.addEventListener('open', function () { open++; lost = 0; s.wasOpen = true; });
+        s.addEventListener('close', function () { if (s.wasOpen) { open--; } if (open < 1) { lost = Date.now(); } });
+        return s;
+      } });
+      function check() { if (lost && open < 1 && !document.hidden && Date.now() - lost > 4000) { lost = 0; var n = 0; try { n = +sessionStorage.dwReload || 0; if (Date.now() - (+sessionStorage.dwAt || 0) > 60000) n = 0; sessionStorage.dwReload = n + 1; sessionStorage.dwAt = Date.now(); } catch (e) {} if (n < 5) location.reload(); else location.href = '/'; } }
+      setInterval(check, 1000);
+      document.addEventListener('visibilitychange', check);
+    })();
+  </script>

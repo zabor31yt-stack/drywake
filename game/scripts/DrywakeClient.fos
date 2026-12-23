@@ -1,0 +1,1039 @@
+// Drywake client: town picture, people, aiming with the cursor, touch stick, panel
+namespace Drywake
+{
+
+#if CLIENT
+
+// Scene
+int[] ObX = {}; int[] ObY = {}; int[] ObW = {}; int[] ObH = {}; int[] ObHouse = {}; int[] ObFront = {}; int[] ObRoof = {}; int[] ObFade = {};
+uint[] ObSpr = {}; int[] ObA = {}; bool[] ObVis = {}; bool[] ObHide = {};
+int[] StO = {}; int[] StK = {}; int[] StX0 = {}; int[] StX1 = {}; int[] StU0 = {}; int[] StU1 = {};
+int[] Houses = {}; int[] Fires = {};
+uint[] Ground = {}; uint[] ManSpr = {}; uint[] FallSpr = {}; uint[] FolkSpr = {}; uint[] CrabSpr = {};
+bool SceneReady = false;
+
+// View
+float CamX = 1600; float CamY = 900; float Zoom = 1; float ZoomWant = 0; float U = 1;
+int SW = 1024; int SH = 768; int Now = 0;
+bool CamSet = false;
+
+// Input
+bool TouchMode = false; bool RunOn = false; bool ShiftOn = false; bool AimOn = false; bool Typing = false;
+bool KeyU = false; bool KeyD = false; bool KeyL = false; bool KeyR = false;
+string Typed = "";
+ident Mark; ident WaitFoe; int WaitPart = 0; ident TalkWish;
+int LastClick = 0; int NextShot = 0; int LastSteer = 0; int HeldAngle = -1; int HeldSpeed = 0;
+bool HaveDest = false; mpos Dest;
+int64 StickId = -1; ipos StickC; ipos StickP;
+int64 TapId = -1; ipos TapAt; int TapTime = 0;
+int MyHurt = -9999;
+
+// Effects
+class Fx { int kind; float x; float y; float x2; float y2; int born; int life; string text; ucolor col; }
+Fx[] Effects = {};
+string[] Notes = {}; int[] NoteAt = {};
+
+// Buttons
+class Btn { int id; int x; int y; int w; int h; string text; bool on; }
+Btn[] Buttons = {};
+
+const ucolor Paper = ucolor(233, 223, 205, 255);
+const ucolor Dim = ucolor(181, 166, 143, 255);
+const ucolor Amber = ucolor(240, 180, 90, 255);
+const ucolor Rust = ucolor(201, 68, 42, 255);
+const ucolor Panel = ucolor(24, 19, 15, 215);
+const ucolor Edge = ucolor(110, 84, 58, 255);
+
+[[ModuleInit]]
+void InitClient()
+{
+    Game.OnStart.Subscribe(OnClientStart);
+    Game.OnConnected.Subscribe(OnConnected);
+    Game.OnMapLoaded.Subscribe(OnMapLoaded);
+    Game.OnRenderIface.Subscribe(OnRenderIface);
+    Game.OnKeyDown.Subscribe(OnKeyDown);
+    Game.OnKeyUp.Subscribe(OnKeyUp);
+    Game.OnInputLost.Subscribe(OnInputLost);
+    Game.OnMouseDown.Subscribe(OnMouseDown);
+    Game.OnTouchDown.Subscribe(OnTouchDown);
+    Game.OnTouchMove.Subscribe(OnTouchMove);
+    Game.OnTouchUp.Subscribe(OnTouchUp);
+    Game.OnTouchZoom.Subscribe(OnTouchZoom);
+}
+
+[[Event]]
+void OnClientStart()
+{
+    TouchMode = Settings.Drywake.Touch;
+    Measure();
+    FontOptions opt;
+    opt.OutlineWidth = 2;
+    int[] range = {32, 126};
+    string[] body = {"Town/SairaSemiCondensed_700Bold.ttf"};
+    string[] head = {"Town/SairaStencilOne_400Regular.ttf"};
+    Game.BindFont(FontType::Small, body, int(15 * U), opt, range);
+    Game.BindFont(FontType::Big, body, int(20 * U), opt, range);
+    Game.BindFont(FontType::Title, head, int(26 * U), opt, range);
+    LoadScene();
+    Game.Connect();
+}
+
+void Measure()
+{
+    isize s = ScreenSize;
+    SW = s.width;
+    SH = s.height;
+    int m = SW < SH ? SW : SH;
+    U = float(m) / (TouchMode ? 430.0f : 720.0f);
+    if (U < 0.8f) { U = 0.8f; }
+    if (U > 2.4f) { U = 2.4f; }
+    if (ZoomWant <= 0) {
+        ZoomWant = TouchMode ? 1.05f * U : 1.35f * U;
+        Zoom = ZoomWant;
+    }
+}
+
+void LoadScene()
+{
+    string data = Game.ReadResource("Town/town.json");
+    int[] v = {};
+    v.reserve(17000);
+    int n = data.rawLength();
+    int acc = 0; bool neg = false; bool any = false;
+    for (int i = 0; i <= n; i++) {
+        int c = i < n ? int(data.rawGet(i)) : 32;
+        if (c == 45) { neg = true; }
+        else if (c >= 48 && c <= 57) { acc = acc * 10 + c - 48; any = true; }
+        else if (any) {
+            v.insertLast(neg ? -acc : acc);
+            acc = 0; neg = false; any = false;
+        }
+    }
+    int p = 0;
+    int cnt = v[p++];
+    for (int i = 0; i < cnt; i++) {
+        ObX.insertLast(v[p]); ObY.insertLast(v[p + 1]); ObW.insertLast(v[p + 2]); ObH.insertLast(v[p + 3]);
+        ObHouse.insertLast(v[p + 4]); ObFront.insertLast(v[p + 5]); ObRoof.insertLast(v[p + 6]); ObFade.insertLast(v[p + 7]);
+        ObSpr.insertLast(Game.LoadSprite("Town/o" + i + ".png"));
+        ObA.insertLast(255); ObVis.insertLast(false); ObHide.insertLast(false);
+        p += 8;
+    }
+    cnt = v[p++];
+    for (int i = 0; i < cnt; i++) {
+        StO.insertLast(v[p]); StK.insertLast(v[p + 1]); StX0.insertLast(v[p + 2]); StX1.insertLast(v[p + 3]); StU0.insertLast(v[p + 4]); StU1.insertLast(v[p + 5]);
+        p += 6;
+    }
+    cnt = v[p++];
+    for (int i = 0; i < cnt * 4; i++) { Houses.insertLast(v[p++]); }
+    cnt = v[p++];
+    for (int i = 0; i < cnt * 2; i++) { Fires.insertLast(v[p++]); }
+
+    for (int y = 0; y < 5; y++) {
+        for (int x = 0; x < 8; x++) { Ground.insertLast(Game.LoadSprite("Town/g" + x + "_" + y + ".png")); }
+    }
+    for (int i = 0; i < 7; i++) {
+        ManSpr.insertLast(Game.LoadSprite("Town/m" + i + ".png"));
+        FallSpr.insertLast(Game.LoadSprite("Town/d" + i + ".png"));
+    }
+    for (int i = 0; i < 5; i++) { FolkSpr.insertLast(Game.LoadSprite("Town/n" + i + ".png")); }
+    for (int i = 0; i < 2; i++) { CrabSpr.insertLast(Game.LoadSprite("Town/c" + i + ".png")); }
+    SceneReady = true;
+    Game.Log("drywake_scene_ready " + ObX.length() + " " + StO.length());
+}
+
+[[Event]]
+void OnConnected()
+{
+    Game.Log("drywake_client_connected");
+    CurPlayer.ServerCall.EnterWorld(Settings.Drywake.Nick, Settings.Drywake.Look);
+}
+
+[[Event]]
+void OnMapLoaded()
+{
+    Game.Log("drywake_client_map_loaded");
+    AddNote(TouchMode ? "Stick walks, push it past the ring to run. Tap an enemy to aim, tap again to shoot." : "Click to walk, double click or Shift to run. Click an enemy to shoot, right click for aimed shots.");
+}
+
+void AddNote(string t)
+{
+    if (Notes.length() > 0 && Notes[Notes.length() - 1] == t) {
+        NoteAt[NoteAt.length() - 1] = Now;
+        return;
+    }
+    Notes.insertLast(t);
+    NoteAt.insertLast(Now);
+    if (Notes.length() > 5) {
+        Notes.removeAt(0);
+        NoteAt.removeAt(0);
+    }
+}
+
+[[ClientRemoteCall]]
+void Note(string text)
+{
+    AddNote(text);
+}
+
+Critter? Find(ident id)
+{
+    if (!HasCurMap) {
+        return null;
+    }
+    return CurMap.GetCritter(id);
+}
+
+[[ClientRemoteCall]]
+void Say(ident who, string text)
+{
+    Critter? cr = Find(who);
+    if (cr == null) {
+        return;
+    }
+    cr.SayText = text;
+    cr.SayUntil = Now + 3500 + text.length() * 60;
+}
+
+void AddFx(int kind, float x, float y, float x2, float y2, int life, string text, ucolor col)
+{
+    Fx f = Fx();
+    f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.born = Now; f.life = life; f.text = text; f.col = col;
+    Effects.insertLast(f);
+}
+
+[[ClientRemoteCall]]
+void Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
+{
+    Critter? a = Find(fromId);
+    Critter? b = Find(toId);
+    if (a == null || b == null) {
+        return;
+    }
+    a.AimUntil = Now + 900;
+    float ax = PosX(a); float ay = PosY(a); float bx = PosX(b); float by = PosY(b);
+    float mid = IsCrab(b.Look) ? 12.0f : 28.0f;
+    if (!IsCrab(a.Look)) {
+        float dx = bx - ax; float dy = by - ay;
+        float len = math::sqrt(dx * dx + dy * dy) + 0.01f;
+        float ex = hit ? bx : bx + float(Game.Random(-26, 26));
+        float ey = hit ? by - mid : by - float(Game.Random(0, 14));
+        AddFx(1, ax + dx / len * 24, ay + dy / len * 12 - 36, ex, ey, 140, "", ucolor(255, 205, 120, 255));
+    }
+    string[] names = {"", "head ", "arm ", "leg ", "eyes "};
+    if (hit) {
+        AddFx(2, bx, by - mid - 26, 0, 0, 1100, "-" + damage, HasChosen && b == Chosen ? ucolor(255, 122, 92, 255) : ucolor(255, 210, 122, 255));
+        if (part > 0) {
+            AddFx(2, bx, by - mid - 44, 0, 0, 1100, names[part] + "hit", ucolor(255, 170, 90, 255));
+        }
+        if (HasChosen && b == Chosen) {
+            MyHurt = Now;
+        }
+    }
+    else {
+        AddFx(2, bx, by - mid - 26, 0, 0, 900, "Miss", ucolor(201, 189, 165, 255));
+    }
+}
+
+float PosX(Critter cr)
+{
+    return float(HexPixX(cr.Hex) + cr.HexOffset.x);
+}
+
+float PosY(Critter cr)
+{
+    return float(HexPixY(cr.Hex) + cr.HexOffset.y);
+}
+
+int ToSX(float x) { return int(math::floor((x - CamX) * Zoom + float(SW) * 0.5f + 0.5f)); }
+int ToSY(float y) { return int(math::floor((y - CamY) * Zoom + float(SH) * 0.5f + 0.5f)); }
+
+int HouseAt(float x, float y)
+{
+    float a = (x - 1600.0f) / 24.0f;
+    float b = y / 12.0f;
+    int u = int((a + b) * 50.0f);
+    int v = int((b - a) * 50.0f);
+    for (int i = 0; i + 3 < Houses.length(); i += 4) {
+        if (u > Houses[i] && v > Houses[i + 1] && u < Houses[i + 2] && v < Houses[i + 3]) {
+            return i / 4;
+        }
+    }
+    return -1;
+}
+
+// ---------------------------------------------------------------- picking
+
+bool HexAt(ipos pos, mpos& hex)
+{
+    float wx = (float(pos.x) - float(SW) * 0.5f) / Zoom + CamX;
+    float wy = (float(pos.y) - float(SH) * 0.5f) / Zoom + CamY;
+    int r0 = int(math::floor((wy - 12.0f) / 12.0f + 0.5f));
+    float bestD = 1000000000.0f;
+    bool ok = false;
+    for (int r = r0 - 1; r <= r0 + 1; r++) {
+        int odd = ((r % 2) + 2) % 2;
+        int c = int(math::floor((wx - 16.0f - float(odd * 16)) / 32.0f + 0.5f));
+        float px = float(c * 32 + odd * 16 + 16);
+        float py = float(r * 12 + 12);
+        float d = (px - wx) * (px - wx) + (py - wy) * (py - wy) * 4.0f;
+        if (d < bestD && r >= 0 && c >= 0 && c < 99 && r < 148) {
+            bestD = d;
+            int hx = (r - odd) / 2 - c + 98;
+            hex = mpos(hx, r - hx / 2 + 49);
+            ok = true;
+        }
+    }
+    return ok;
+}
+
+Critter? ActorAt(ipos pos, float fat)
+{
+    float wx = (float(pos.x) - float(SW) * 0.5f) / Zoom + CamX;
+    float wy = (float(pos.y) - float(SH) * 0.5f) / Zoom + CamY;
+    Critter? best = null;
+    float bestY = -1000000000.0f;
+    int inside = HasChosen ? HouseAt(PosX(Chosen), PosY(Chosen)) : -1;
+    Critter[] all = CurMap.GetCritters(CritterFindType::Any);
+    for (int i = 0; i < all.length(); i++) {
+        Critter cr = all[i];
+        if (cr == Chosen || cr.Dead || cr.ProtoId == PlayerPid) {
+            continue;
+        }
+        float x = PosX(cr); float y = PosY(cr);
+        bool crab = IsCrab(cr.Look);
+        float w = (crab ? 26.0f : 14.0f) + fat;
+        if (math::abs(wx - x) > w || wy < y - (crab ? 30.0f : 58.0f) - fat || wy > y + 8.0f + fat || y < bestY) {
+            continue;
+        }
+        int h = HouseAt(x, y);
+        if (h >= 0 && h != inside) {
+            continue;
+        }
+        best = cr;
+        bestY = y;
+    }
+    return best;
+}
+
+int PartAt(Critter cr, ipos pos)
+{
+    float dx = math::abs((float(pos.x) - float(SW) * 0.5f) / Zoom + CamX - PosX(cr));
+    float up = PosY(cr) - ((float(pos.y) - float(SH) * 0.5f) / Zoom + CamY);
+    if (IsCrab(cr.Look)) {
+        return up > 19 ? 4 : (dx > 14 ? 2 : (up < 6 ? 3 : 0));
+    }
+    if (up > 44) { return dx < 3 && up > 47 && up < 52 ? 4 : 1; }
+    if (up < 19) { return 3; }
+    return dx > 6 ? 2 : 0;
+}
+
+string PartName(Critter cr, int part)
+{
+    if (IsCrab(cr.Look)) {
+        string[] c = {"shell", "head", "claws", "legs", "eyes"};
+        return c[part];
+    }
+    string[] m = {"body", "head", "arms", "legs", "eyes"};
+    return m[part];
+}
+
+bool CanSee(Critter foe)
+{
+    mpos stop = foe.Hex;
+    CurMap.GetHexInPath(Chosen.Hex, stop, 0.0f, 0);
+    return stop == foe.Hex;
+}
+
+string AimText(Critter foe, int part)
+{
+    int d = Game.GetDistance(Chosen.Hex, foe.Hex);
+    if (d > GunRange) { return "too far"; }
+    if (!CanSee(foe)) { return "no clear shot"; }
+    return "" + HitChance(d, part, false) + "%";
+}
+
+// ---------------------------------------------------------------- acting
+
+void Fire(Critter foe, int part)
+{
+    HaveDest = false;
+    int cost = Chosen.Mag <= 0 ? ReloadCost : GunCost + (part > 0 ? AimCost : 0);
+    if (NextShot > Now || (Chosen.Ap < cost && Game.GetDistance(Chosen.Hex, foe.Hex) <= GunRange)) {
+        // not ready yet: the shot waits for action points
+        WaitFoe = foe.Id;
+        WaitPart = part;
+        return;
+    }
+    WaitFoe = ident();
+    NextShot = Now + 350;
+    CurPlayer.ServerCall.Attack(foe.Id, part);
+}
+
+void WalkTo(mpos hex, bool run)
+{
+    if (!HasChosen || Chosen.Dead) {
+        return;
+    }
+    bool r = (run || RunOn || ShiftOn) && !Chosen.Winded && Chosen.Ap >= RunCost;
+    Dest = hex;
+    HaveDest = true;
+    Chosen.MoveToHex(hex, ipos(0, 0), r ? RunSpeed : WalkSpeed);
+}
+
+void Act(ipos pos, bool fromTouch)
+{
+    if (!HasCurMap || !HasChosen || Chosen.Dead) {
+        return;
+    }
+    Typing = false;
+    bool twice = Now - LastClick < 320;
+    LastClick = Now;
+    TalkWish = ident();
+    WaitFoe = ident();
+    Critter? who = ActorAt(pos, fromTouch ? 9.0f : 1.0f);
+    if (who != null) {
+        if (who.ProtoId == FoePid) {
+            if (fromTouch && Mark != who.Id) {
+                Mark = who.Id;
+                return;
+            }
+            Mark = who.Id;
+            if (!fromTouch || !AimOn) {
+                Fire(who, AimOn ? PartAt(who, pos) : 0);
+            }
+            return;
+        }
+        if (Game.GetDistance(Chosen.Hex, who.Hex) <= 3) {
+            CurPlayer.ServerCall.TalkTo(who.Id);
+        }
+        else {
+            TalkWish = who.Id;
+            bool r = (twice || RunOn || ShiftOn) && !Chosen.Winded;
+            Chosen.MoveToHex(who.Hex, 2, ipos(0, 0), r ? RunSpeed : WalkSpeed);
+        }
+        return;
+    }
+    mpos hex;
+    if (HexAt(pos, hex)) {
+        WalkTo(hex, twice);
+    }
+}
+
+bool PressButton(ipos pos)
+{
+    for (int i = 0; i < Buttons.length(); i++) {
+        Btn b = Buttons[i];
+        if (pos.x < b.x || pos.y < b.y || pos.x > b.x + b.w || pos.y > b.y + b.h) {
+            continue;
+        }
+        if (b.id == 1) { RunOn = !RunOn; }
+        else if (b.id == 2) { AimOn = !AimOn; }
+        else if (b.id == 3) { CurPlayer.ServerCall.Reload(); }
+        else if (b.id >= 10) {
+            Critter? foe = Find(Mark);
+            if (foe != null && !foe.Dead) { Fire(foe, b.id - 10); }
+        }
+        return true;
+    }
+    return false;
+}
+
+[[Event]]
+void OnMouseDown(MouseButton button)
+{
+    if (TouchMode) {
+        return;
+    }
+    if (button == MouseButton::Right) {
+        AimOn = !AimOn;
+        return;
+    }
+    if (button == MouseButton::WheelUp || button == MouseButton::WheelDown) {
+        SetZoom(ZoomWant * (button == MouseButton::WheelUp ? 1.1f : 0.9f));
+        return;
+    }
+    if (button == MouseButton::Left && !PressButton(Game.MousePos)) {
+        Act(Game.MousePos, false);
+    }
+}
+
+void SetZoom(float z)
+{
+    float lo = 0.75f * U;
+    float hi = 2.6f * U;
+    ZoomWant = z < lo ? lo : (z > hi ? hi : z);
+}
+
+int StickR() { return int(52 * U); }
+
+[[Event]]
+void OnTouchDown(int64 fingerId, ipos pos)
+{
+    TouchMode = true;
+    if (PressButton(pos)) {
+        return;
+    }
+    if (StickId < 0 && pos.x < SW * 45 / 100 && pos.y > SH * 55 / 100) {
+        StickId = fingerId;
+        StickC = pos;
+        StickP = pos;
+        TapTime = Now;
+        return;
+    }
+    TapId = fingerId;
+    TapAt = pos;
+    TapTime = Now;
+}
+
+[[Event]]
+void OnTouchMove(int64 fingerId, ipos pos, ipos offsetPos)
+{
+    if (fingerId == StickId) {
+        StickP = pos;
+    }
+}
+
+[[Event]]
+void OnTouchUp(int64 fingerId, ipos pos)
+{
+    if (fingerId == StickId) {
+        StickId = -1;
+        int dx = StickP.x - StickC.x; int dy = StickP.y - StickC.y;
+        if (dx * dx + dy * dy < 120 && Now - TapTime < 260) {
+            Act(StickC, true);
+        }
+    }
+    else if (fingerId == TapId) {
+        TapId = -1;
+        int dx = pos.x - TapAt.x; int dy = pos.y - TapAt.y;
+        if (dx * dx + dy * dy < int(900 * U) && Now - TapTime < 600) {
+            Act(pos, true);
+        }
+    }
+}
+
+[[Event]]
+void OnTouchZoom(ipos pos, float factor)
+{
+    SetZoom(ZoomWant * factor);
+}
+
+[[Event]]
+void OnInputLost()
+{
+    KeyU = false; KeyD = false; KeyL = false; KeyR = false; ShiftOn = false;
+    StickId = -1;
+}
+
+[[Event]]
+void OnKeyDown(KeyCode key, string text)
+{
+    if (Typing) {
+        if (key == KeyCode::Return) {
+            if (!Typed.isEmpty()) { CurPlayer.ServerCall.Chat(Typed); }
+            Typed = "";
+            Typing = false;
+        }
+        else if (key == KeyCode::Escape) { Typing = false; Typed = ""; }
+        else if (key == KeyCode::Back) { if (Typed.length() > 0) { Typed = Typed.substr(0, Typed.length() - 1); } }
+        else if (Typed.length() < 80) { Typed += text; }
+        return;
+    }
+    if (key == KeyCode::Return) { Typing = true; Typed = ""; }
+    else if (key == KeyCode::W || key == KeyCode::Up) { KeyU = true; }
+    else if (key == KeyCode::S || key == KeyCode::Down) { KeyD = true; }
+    else if (key == KeyCode::A || key == KeyCode::Left) { KeyL = true; }
+    else if (key == KeyCode::D || key == KeyCode::Right) { KeyR = true; }
+    else if (key == KeyCode::Lshift || key == KeyCode::Rshift) { ShiftOn = true; }
+    else if (key == KeyCode::R) { CurPlayer.ServerCall.Reload(); }
+    else if (key == KeyCode::Q) { AimOn = !AimOn; }
+    else if (key == KeyCode::F9 && HasCurMap && HasChosen) {
+        // test aid: where everybody is on the screen
+        Critter[] all = CurMap.GetCritters(CritterFindType::Any);
+        for (int i = 0; i < all.length(); i++) {
+            Game.Log("who|" + all[i].Nick + "|" + ToSX(PosX(all[i])) + "|" + ToSY(PosY(all[i])) + "|" + all[i].Hp + "|" + (all[i].Dead ? 1 : 0) + "|" + Game.GetDistance(Chosen.Hex, all[i].Hex) + "|" + Chosen.Ap);
+        }
+    }
+}
+
+[[Event]]
+void OnKeyUp(KeyCode key)
+{
+    if (key == KeyCode::W || key == KeyCode::Up) { KeyU = false; }
+    else if (key == KeyCode::S || key == KeyCode::Down) { KeyD = false; }
+    else if (key == KeyCode::A || key == KeyCode::Left) { KeyL = false; }
+    else if (key == KeyCode::D || key == KeyCode::Right) { KeyR = false; }
+    else if (key == KeyCode::Lshift || key == KeyCode::Rshift) { ShiftOn = false; }
+}
+
+// Stick and keys: a held direction, traced over hexes by the engine
+void Steer()
+{
+    if (!HasChosen || Chosen.Dead) {
+        HeldAngle = -1;
+        return;
+    }
+    float x = 0; float y = 0; bool run = RunOn || ShiftOn;
+    if (StickId >= 0) {
+        float dx = float(StickP.x - StickC.x); float dy = float(StickP.y - StickC.y);
+        float d = math::sqrt(dx * dx + dy * dy);
+        if (d > 13 * U) {
+            x = dx / d; y = dy / d;
+            run = run || d > float(StickR());
+        }
+    }
+    else if (!Typing) {
+        x = (KeyR ? 1.0f : 0.0f) - (KeyL ? 1.0f : 0.0f);
+        y = ((KeyD ? 1.0f : 0.0f) - (KeyU ? 1.0f : 0.0f)) * (x != 0 ? 0.6f : 1.0f);
+    }
+    if (x == 0 && y == 0) {
+        if (HeldAngle >= 0) {
+            HeldAngle = -1;
+            Chosen.StopMove();
+        }
+        return;
+    }
+    int a = int(math::atan2(x, -y * 2.31f) * 57.2958f + 360.0f + 7.5f) % 360 / 15 * 15;
+    int speed = run && !Chosen.Winded && Chosen.Ap >= RunCost ? RunSpeed : WalkSpeed;
+    bool stuck = Chosen.GetMovingContext() == null && Now - LastSteer > 250;
+    if (a != HeldAngle || speed != HeldSpeed || stuck) {
+        if (Now - LastSteer < 90) {
+            return;
+        }
+        LastSteer = Now;
+        HeldAngle = a;
+        HeldSpeed = speed;
+        HaveDest = false;
+        TalkWish = ident();
+        Chosen.MoveToDir(mdir(a), speed);
+    }
+}
+
+// ---------------------------------------------------------------- drawing
+
+void DrawMan(Critter cr, int alpha)
+{
+    int look = cr.Look;
+    float x = PosX(cr); float y = PosY(cr);
+    int xi = int(x * 10); int yi = int(y * 10);
+    float dx = float(xi - cr.AnimX) / 10.0f; float dy = float(yi - cr.AnimY) / 5.0f;
+    float step = math::sqrt(dx * dx + dy * dy);
+    if (step > 60) { step = 0; }
+    cr.AnimX = xi;
+    cr.AnimY = yi;
+    MovingContext? path = cr.GetMovingContext();
+    bool moving = path != null;
+    if (path != null) { cr.AnimRun = path.GetSpeed(); }
+    if (step > 0.02f) { cr.AnimMove = Now; }
+    bool walk = moving || Now - cr.AnimMove < 120;
+    bool run = walk && cr.AnimRun > 110;
+    int dir = cr.Dir.hex.value;
+    ucolor tint = ucolor(128, 128, 128, alpha);
+
+    if (IsCrab(look)) {
+        cr.AnimPhase = cr.AnimPhase + int(step * 32);
+        int f = walk ? (cr.AnimPhase / 160) % 6 : 0;
+        if (cr.AimUntil > Now) { f = cr.AimUntil - Now > 450 ? 7 : 6; }
+        if (cr.Dead) {
+            if (cr.FallAt == 0) { cr.FallAt = Now; }
+            f = Now - cr.FallAt < 120 ? 8 : 9;
+        }
+        float k = look == 21 ? 1.35f : 1.0f;
+        Cell(CrabSpr[look - 20], f, 10, dir, x, y, 96, 72, 48, 50, k, tint);
+        return;
+    }
+    if (look >= 10 && look <= 14) {
+        Cell(FolkSpr[look - 10], 0, 1, dir, x, y, 60, 84, 30, 70, 1.0f, tint);
+        return;
+    }
+    if (look < 0 || look > 6) {
+        return;
+    }
+    if (cr.Dead) {
+        if (cr.FallAt == 0) { cr.FallAt = Now; }
+        int t = Now - cr.FallAt;
+        Cell(FallSpr[look], t < 90 ? 0 : (t < 190 ? 1 : 2), 3, dir, x, y, 128, 84, 64, 58, 1.0f, tint);
+        return;
+    }
+    cr.FallAt = 0;
+    cr.AnimPhase = cr.AnimPhase + int(step * (run ? 105 : 190));
+    int f = 0;
+    if (walk) { f = (run ? 9 : 1) + (cr.AnimPhase / 785) % 8; }
+    else if (cr.AimUntil > Now) { f = 17; }
+    Cell(ManSpr[look], f, 18, dir, x, y, 60, 84, 30, 70, 1.0f, tint);
+}
+
+void Cell(uint spr, int col, int cols, int row, float x, float y, int w, int h, int ox, int oy, float k, ucolor tint)
+{
+    int x0 = ToSX(x - float(ox) * k); int y0 = ToSY(y - float(oy) * k);
+    int x1 = ToSX(x + float(w - ox) * k); int y1 = ToSY(y + float(h - oy) * k);
+    if (x1 < 0 || y1 < 0 || x0 > SW || y0 > SH) {
+        return;
+    }
+    float eu = 0.4f / float(cols * w); float ev = 0.4f / float(6 * h);
+    Game.DrawSpriteRegion(spr, fpos(float(col) / float(cols) + eu, float(row) / 6.0f + ev), fpos(float(col + 1) / float(cols) - eu, float(row + 1) / 6.0f - ev), ipos(x0, y0), isize(x1 - x0, y1 - y0), tint);
+}
+
+void Quad(float ax, float ay, float bx, float by, float w, ucolor col)
+{
+    float dx = bx - ax; float dy = by - ay;
+    float l = math::sqrt(dx * dx + dy * dy) + 0.001f;
+    float nx = -dy / l * w * 0.5f; float ny = dx / l * w * 0.5f;
+    int c = int(col.value);
+    int[] d = {int(ax + nx), int(ay + ny), c, int(bx + nx), int(by + ny), c, int(bx - nx), int(by - ny), c, int(bx - nx), int(by - ny), c, int(ax - nx), int(ay - ny), c, int(ax + nx), int(ay + ny), c};
+    Game.DrawPrimitive(RenderPrimitiveType::TriangleList, d);
+}
+
+void HexLine(float x, float y, float k, float w, ucolor col)
+{
+    float[] px = {0, 16, 16, 0, -16, -16};
+    float[] py = {-8, -4, 4, 8, 4, -4};
+    for (int i = 0; i < 6; i++) {
+        int j = (i + 1) % 6;
+        Quad(float(ToSX(x + px[i] * k)), float(ToSY(y + py[i] * k)), float(ToSX(x + px[j] * k)), float(ToSY(y + py[j] * k)), w, col);
+    }
+}
+
+void Ring(float x, float y, float r, float w, ucolor col)
+{
+    for (int i = 0; i < 20; i++) {
+        float a = float(i) * 0.314159f; float b = float(i + 1) * 0.314159f;
+        Quad(x + math::cos(a) * r, y + math::sin(a) * r, x + math::cos(b) * r, y + math::sin(b) * r, w, col);
+    }
+}
+
+void Rect(int x, int y, int w, int h, ucolor col)
+{
+    int c = int(col.value);
+    int x2 = x + w; int y2 = y + h;
+    int[] d = {x, y, c, x, y2, c, x2, y2, c, x2, y2, c, x2, y, c, x, y, c};
+    Game.DrawPrimitive(RenderPrimitiveType::TriangleList, d);
+}
+
+void Box(int x, int y, int w, int h, ucolor fill, ucolor edge)
+{
+    Rect(x, y, w, h, edge);
+    int t = U > 1.5f ? 2 : 1;
+    Rect(x + t, y + t, w - t * 2, h - t * 2, fill);
+}
+
+void Text(string s, int x, int y, int w, int h, FontType font, ucolor col, int flags)
+{
+    Game.DrawText(s, ipos(x, y), isize(w, h), col, TextFormat(font, FontFlag(flags), 0));
+}
+
+void Centered(string s, int x, int y, FontType font, ucolor col)
+{
+    int w = int(420 * U); int h = int(30 * U);
+    Text(s, x - w / 2, y - h / 2, w, h, font, col, FontFlag::CenterX | FontFlag::CenterY | FontFlag::Bordered);
+}
+
+void DrawOne(Critter[] all, int index)
+{
+    if (index >= 0) {
+        DrawMan(all[index], 255);
+        return;
+    }
+    float fx = float(Fires[-1 - index]); float fy = float(Fires[-index]);
+    int sx = ToSX(fx); int sy = ToSY(fy);
+    for (int j = 0; j < 3; j++) {
+        float k = (1.0f - 0.31f * float(j)) * Zoom;
+        float sway = math::sin(float(Now) * 0.009f + fx + float(j)) * 4.0f * k;
+        float hgt = (30.0f + math::sin(float(Now) * 0.012f + fx) * 5.0f) * k;
+        ucolor fc = j == 0 ? ucolor(163, 56, 26, 235) : (j == 1 ? ucolor(223, 122, 44, 240) : ucolor(246, 207, 107, 250));
+        int c = int(fc.value);
+        int[] d = {sx - int(9 * k), sy, c, sx + int(sway), sy - int(hgt), c, sx + int(9 * k), sy, c};
+        Game.DrawPrimitive(RenderPrimitiveType::TriangleList, d);
+    }
+}
+
+void DrawTown()
+{
+    // ground
+    for (int gy = 0; gy < 5; gy++) {
+        int y0 = ToSY(float(gy * 400)); int y1 = ToSY(float(gy == 4 ? 1800 : gy * 400 + 400));
+        if (y1 < 0 || y0 > SH) { continue; }
+        for (int gx = 0; gx < 8; gx++) {
+            int x0 = ToSX(float(gx * 400)); int x1 = ToSX(float(gx * 400 + 400));
+            if (x1 < 0 || x0 > SW) { continue; }
+            Game.DrawSpriteRegion(Ground[gy * 8 + gx], fpos(0, 0), fpos(1, 1), ipos(x0, y0), isize(x1 - x0, y1 - y0), ucolor(128, 128, 128, 255));
+        }
+    }
+
+    float mx = PosX(Chosen); float my = PosY(Chosen);
+    int inside = HouseAt(mx, my);
+    int mx10 = int(mx * 10); int my10 = int(my * 10);
+    int left = int((CamX - float(SW) * 0.5f / Zoom) * 10); int right = int((CamX + float(SW) * 0.5f / Zoom) * 10);
+    int top = int((CamY - float(SH) * 0.5f / Zoom) * 10); int bottom = int((CamY + float(SH) * 0.5f / Zoom) * 10);
+    int ease = 26;
+
+    for (int i = 0; i < ObX.length(); i++) {
+        int x = ObX[i]; int y = ObY[i];
+        bool vis = x < right && x + ObW[i] > left && y < bottom && y + ObH[i] > top;
+        ObVis[i] = vis;
+        if (!vis) { continue; }
+        int want = 255;
+        if (ObRoof[i] >= 0) { want = ObRoof[i] == inside ? 0 : 255; }
+        else if (ObHouse[i] >= 0 && ObFront[i] == 1 && ObHouse[i] == inside) { want = 50; }
+        if (want == 255 && ObHide[i]) { want = 88; }
+        ObHide[i] = false;
+        int a = ObA[i];
+        ObA[i] = a < want ? (a + ease > want ? want : a + ease) : (a - ease < want ? want : a - ease);
+    }
+
+    // hover, destination, marked enemy
+    if (HaveDest && Chosen.GetMovingContext() == null && Now - LastClick > 400) { HaveDest = false; }
+    if (HaveDest) { HexLine(float(HexPixX(Dest)), float(HexPixY(Dest)), 1.0f, 2.0f * U, ucolor(224, 138, 78, 255)); }
+    Critter? mark = Find(Mark);
+    if (mark != null && !mark.Dead) { HexLine(PosX(mark), PosY(mark), 1.15f, 2.2f * U, ucolor(216, 72, 43, 255)); }
+    if (!TouchMode) {
+        mpos hex;
+        if (HexAt(Game.MousePos, hex)) {
+            bool ok = CurMap.IsHexValid(hex) && CurMap.IsHexMovable(hex);
+            HexLine(float(HexPixX(hex)), float(HexPixY(hex)), 1.0f, 1.5f * U, ok ? ucolor(243, 230, 204, 200) : ucolor(201, 68, 42, 200));
+        }
+    }
+
+    // people sorted by depth, merged with the pre-sorted scenery
+    Critter[] all = CurMap.GetCritters(CritterFindType::Any);
+    int[] order = {}; int[] keys = {};
+    for (int i = 0; i < all.length(); i++) {
+        Critter cr = all[i];
+        if (cr != Chosen) {
+            int h = HouseAt(PosX(cr), PosY(cr));
+            if (h >= 0 && h != inside) { continue; }
+        }
+        int key = int(PosY(cr) * 10) - (cr.Dead ? 80 : 0);
+        int at = keys.length();
+        while (at > 0 && keys[at - 1] > key) { at--; }
+        keys.insertAt(at, key);
+        order.insertAt(at, i);
+    }
+    for (int i = 0; i + 1 < Fires.length(); i += 2) {
+        int key = Fires[i + 1] * 10 + 30;
+        if (key < top || key > bottom + 800) { continue; }
+        int at = keys.length();
+        while (at > 0 && keys[at - 1] > key) { at--; }
+        keys.insertAt(at, key);
+        order.insertAt(at, -1 - i);
+    }
+    int next = 0; int people = order.length();
+    int feet = my10 - 260;
+    for (int s = 0; s < StO.length(); s++) {
+        int o = StO[s];
+        if (!ObVis[o]) { continue; }
+        int key = StK[s];
+        while (next < people && keys[next] < key) {
+            DrawOne(all, order[next]);
+            next++;
+        }
+        int x0 = StX0[s]; int x1 = StX1[s];
+        if (x1 < left || x0 > right) { continue; }
+        if ((ObFade[o] == 1 || ObFront[o] == 1 || ObRoof[o] >= 0) && key > my10 + 10 && mx10 >= x0 - 20 && mx10 <= x1 + 20 && feet > ObY[o] && feet < ObY[o] + ObH[o]) {
+            ObHide[o] = true;
+        }
+        int a = ObA[o];
+        if (a < 4) { continue; }
+        int sx0 = ToSX(float(x0) * 0.1f); int sx1 = ToSX(float(x1) * 0.1f);
+        int sy0 = ToSY(float(ObY[o]) * 0.1f); int sy1 = ToSY(float(ObY[o] + ObH[o]) * 0.1f);
+        if (sx1 <= sx0) { continue; }
+        Game.DrawSpriteRegion(ObSpr[o], fpos(float(StU0[s]) * 0.0001f, 0), fpos(float(StU1[s]) * 0.0001f, 1), ipos(sx0, sy0), isize(sx1 - sx0, sy1 - sy0), ucolor(128, 128, 128, a));
+    }
+    while (next < people) {
+        DrawOne(all, order[next]);
+        next++;
+    }
+
+    // names, bars, speech
+    Critter? hover = TouchMode ? mark : ActorAt(Game.MousePos, 1.0f);
+    for (int i = 0; i < people; i++) {
+        if (order[i] < 0) { continue; }
+        Critter cr = all[order[i]];
+        if (cr.Dead) { continue; }
+        bool crab = IsCrab(cr.Look);
+        int x = ToSX(PosX(cr)); int y = ToSY(PosY(cr) - (crab ? 36.0f * (cr.Look == 21 ? 1.35f : 1.0f) : 66.0f));
+        bool on = hover != null && hover == cr;
+        if (cr.ProtoId == PlayerPid) { Centered(cr.Nick, x, y, FontType::Small, cr == Chosen ? ucolor(240, 201, 138, 255) : ucolor(159, 208, 200, 255)); }
+        else if (cr.ProtoId == FolkPid) {
+            if (on || Game.GetDistance(cr.Hex, Chosen.Hex) < 6) { Centered(cr.Nick, x, y, FontType::Small, Paper); }
+        }
+        else {
+            if (on || cr.Hp < cr.MaxHp || cr.Id == Mark) {
+                int bw = int(38 * U); int bh = int(5 * U);
+                Rect(x - bw / 2 - 1, y + int(9 * U), bw + 2, bh + 2, ucolor(18, 13, 10, 220));
+                Rect(x - bw / 2, y + int(9 * U) + 1, bw * cr.Hp / cr.MaxHp, bh, Rust);
+            }
+            if (on || cr.Id == Mark) {
+                int part = AimOn && !TouchMode ? PartAt(cr, Game.MousePos) : 0;
+                Centered(cr.Nick + "  " + (AimOn && !TouchMode ? PartName(cr, part) + "  " : "") + AimText(cr, part), x, y - int(6 * U), FontType::Big, ucolor(255, 170, 130, 255));
+            }
+        }
+        if (cr.SayUntil > Now) { Centered(cr.SayText, x, y - int(24 * U), FontType::Big, ucolor(255, 246, 224, 255)); }
+    }
+
+    for (int i = Effects.length() - 1; i >= 0; i--) {
+        Fx f = Effects[i];
+        int age = Now - f.born;
+        if (age >= f.life) {
+            Effects.removeAt(i);
+            continue;
+        }
+        if (f.kind == 1) {
+            float k = float(age) / float(f.life) * 0.6f;
+            Quad(float(ToSX(f.x + (f.x2 - f.x) * k)), float(ToSY(f.y + (f.y2 - f.y) * k)), float(ToSX(f.x2)), float(ToSY(f.y2)), 2.4f * U, f.col);
+        }
+        else {
+            Centered(f.text, ToSX(f.x), ToSY(f.y) - int(float(age) * 0.03f * U), FontType::Big, f.col);
+        }
+    }
+}
+
+void AddBtn(int id, int x, int y, int w, int h, string text, bool on)
+{
+    Btn b = Btn();
+    b.id = id; b.x = x; b.y = y; b.w = w; b.h = h; b.text = text; b.on = on;
+    Buttons.insertLast(b);
+}
+
+void DrawPanel()
+{
+    int p = int(10 * U); int w = int(228 * U); int h = int(104 * U);
+    Box(p, p, w, h, Panel, Edge);
+    int tx = p + int(10 * U);
+    int bw = w - int(20 * U);
+    Text("HP  " + Chosen.Hp + " / " + Chosen.MaxHp, tx, p + int(6 * U), bw, int(20 * U), FontType::Small, Paper, FontFlag::None);
+    Rect(tx, p + int(26 * U), bw, int(8 * U), ucolor(12, 9, 7, 255));
+    Rect(tx, p + int(26 * U), bw * Chosen.Hp / (Chosen.MaxHp > 0 ? Chosen.MaxHp : 1), int(8 * U), Rust);
+    int ap = Chosen.Ap;
+    Text("AP  " + ap / 100 + (Chosen.Winded ? "  out of breath" : ""), tx, p + int(38 * U), bw, int(20 * U), FontType::Small, Chosen.Winded ? Rust : Paper, FontFlag::None);
+    int cell = bw / 10;
+    for (int i = 0; i < 10; i++) {
+        Rect(tx + i * cell, p + int(58 * U), cell - int(3 * U), int(8 * U), ucolor(12, 9, 7, 255));
+        int f = ap - i * 100;
+        f = f < 0 ? 0 : (f > 100 ? 100 : f);
+        if (f > 0) { Rect(tx + i * cell, p + int(58 * U), (cell - int(3 * U)) * f / 100, int(8 * U), f == 100 ? ucolor(126, 184, 92, 255) : ucolor(150, 140, 70, 255)); }
+    }
+    Text("Rivet pistol   " + Chosen.Mag + " / " + Chosen.Rivets, tx, p + int(74 * U), bw, int(22 * U), FontType::Small, Amber, FontFlag::None);
+
+    int online = CurMap.GetCritters(PlayerPid, CritterFindType::Any).length();
+    Text("DRYWAKE", SW - int(180 * U) - p, p, int(180 * U), int(32 * U), FontType::Title, Amber, FontFlag::AlignRight | FontFlag::Bordered);
+    Text("Players here: " + online, SW - int(180 * U) - p, p + int(32 * U), int(180 * U), int(20 * U), FontType::Small, Paper, FontFlag::AlignRight | FontFlag::Bordered);
+
+    int by = p + h + int(12 * U);
+    int from = Notes.length() - (SW < SH ? 3 : 5);
+    for (int i = from < 0 ? 0 : from; i < Notes.length(); i++) {
+        if (Now - NoteAt[i] > 9000) { continue; }
+        Text(Notes[i], p, by, int(math::abs(float(SW - p * 2)) < 560 * U ? float(SW - p * 2) : 560 * U), int(44 * U), FontType::Small, Paper, FontFlag::Bordered);
+        by += int((SW < SH && Notes[i].length() > 44 ? 40 : 20) * U);
+    }
+
+    Buttons.clear();
+    int bs = int((TouchMode ? 74 : 64) * U); int bh = int((TouchMode ? 52 : 34) * U); int gap = int(8 * U);
+    int x = SW - p - bs; int y = SH - p - bh;
+    AddBtn(3, x, y, bs, bh, "LOAD", false);
+    AddBtn(2, x - bs - gap, y, bs, bh, "AIM", AimOn);
+    AddBtn(1, x - (bs + gap) * 2, y, bs, bh, "RUN", RunOn);
+
+    Critter? foe = Find(Mark);
+    if (TouchMode && AimOn && foe != null && !foe.Dead) {
+        int[] parts = {4, 1, 2, 0, 3};
+        int mw = int(168 * U); int mh = int(42 * U);
+        for (int i = 0; i < 5; i++) {
+            if (IsCrab(foe.Look) && parts[i] == 1) { continue; }
+            AddBtn(10 + parts[i], SW - p - mw, y - gap - (mh + gap) * (5 - i), mw, mh, PartName(foe, parts[i]) + "  " + AimText(foe, parts[i]), false);
+        }
+    }
+    for (int i = 0; i < Buttons.length(); i++) {
+        Btn b = Buttons[i];
+        Box(b.x, b.y, b.w, b.h, b.on ? ucolor(120, 62, 32, 235) : Panel, b.on ? Amber : Edge);
+        Text(b.text, b.x, b.y, b.w, b.h, FontType::Small, Paper, FontFlag::CenterX | FontFlag::CenterY);
+    }
+
+    if (TouchMode) {
+        float cx = StickId >= 0 ? float(StickC.x) : 84.0f * U; float cy = StickId >= 0 ? float(StickC.y) : float(SH) - 92.0f * U;
+        Ring(cx, cy, float(StickR()), 2.0f * U, ucolor(233, 223, 205, StickId >= 0 ? 170 : 90));
+        float kx = 0; float ky = 0;
+        if (StickId >= 0) {
+            kx = float(StickP.x - StickC.x); ky = float(StickP.y - StickC.y);
+            float d = math::sqrt(kx * kx + ky * ky); float m = 72.0f * U;
+            if (d > m) { kx = kx / d * m; ky = ky / d * m; }
+        }
+        Ring(cx + kx, cy + ky, 20.0f * U, 8.0f * U, ucolor(224, 138, 78, StickId >= 0 ? 230 : 130));
+    }
+
+    if (Typing) {
+        int iw = int(420 * U);
+        Box(p, SH - p - int(34 * U), iw, int(34 * U), Panel, Amber);
+        Text("Say: " + Typed + "_", p + int(8 * U), SH - p - int(34 * U), iw - int(16 * U), int(34 * U), FontType::Small, Paper, FontFlag::CenterY);
+    }
+
+    if (Chosen.Dead) {
+        Rect(0, 0, SW, SH, ucolor(60, 12, 6, 110));
+        Centered("You go down. Someone drags you to the clinic.", SW / 2, SH * 42 / 100, FontType::Big, Paper);
+    }
+    else if (Now - MyHurt < 350) {
+        Rect(0, 0, SW, SH, ucolor(150, 24, 10, (350 - (Now - MyHurt)) / 5));
+    }
+
+    if (!TouchMode) {
+        // crosshair over an enemy, plain pointer elsewhere
+        ipos m = Game.MousePos;
+        Critter? over = ActorAt(m, 1.0f);
+        if (AimOn || (over != null && over.ProtoId == FoePid)) {
+            ucolor c = AimOn ? Amber : ucolor(255, 122, 92, 255);
+            float r = 11.0f * U;
+            Ring(float(m.x), float(m.y), r, 1.8f * U, c);
+            Quad(float(m.x) - r * 1.5f, float(m.y), float(m.x) - r * 0.4f, float(m.y), 1.8f * U, c);
+            Quad(float(m.x) + r * 0.4f, float(m.y), float(m.x) + r * 1.5f, float(m.y), 1.8f * U, c);
+            Quad(float(m.x), float(m.y) - r * 1.5f, float(m.x), float(m.y) - r * 0.4f, 1.8f * U, c);
+            Quad(float(m.x), float(m.y) + r * 0.4f, float(m.x), float(m.y) + r * 1.5f, 1.8f * U, c);
+        }
+    }
+}
+
+[[Event]]
+void OnRenderIface()
+{
+    Now += int(Game.FrameDeltaTime.milliseconds) > 0 ? int(Game.FrameDeltaTime.milliseconds) : 1;
+    Measure();
+    if (!SceneReady || !HasCurMap || !HasChosen) {
+        Rect(0, 0, SW, SH, ucolor(24, 19, 15, 255));
+        Centered("DRYWAKE", SW / 2, SH / 2 - int(16 * U), FontType::Title, Amber);
+        Centered("Walking in...", SW / 2, SH / 2 + int(18 * U), FontType::Small, Dim);
+        return;
+    }
+    Steer();
+    if (WaitFoe != ident()) {
+        Critter? foe = Find(WaitFoe);
+        if (foe == null || foe.Dead || Chosen.Dead) { WaitFoe = ident(); }
+        else { Fire(foe, WaitPart); }
+    }
+    if (TalkWish != ident()) {
+        Critter? npc = Find(TalkWish);
+        if (npc == null) { TalkWish = ident(); }
+        else if (Game.GetDistance(Chosen.Hex, npc.Hex) <= 3) {
+            CurPlayer.ServerCall.TalkTo(TalkWish);
+            TalkWish = ident();
+        }
+    }
+    if (Settings.Drywake.Bot && Now - LastClick > 2500) {
+        // load test: run around at random
+        LastClick = Now;
+        mpos to = mpos(Chosen.Hex.x + Game.Random(-14, 14), Chosen.Hex.y + Game.Random(-14, 14));
+        if (CurMap.IsHexValid(to) && CurMap.IsHexMovable(to)) { WalkTo(to, true); }
+    }
+    float mx = PosX(Chosen); float my = PosY(Chosen) - 20;
+    if (!CamSet || math::abs(mx - CamX) > 700) { CamX = mx; CamY = my; CamSet = true; }
+    Zoom += (ZoomWant - Zoom) * 0.15f;
+    CamX += (mx - CamX) * 0.12f;
+    CamY += (my - CamY) * 0.12f;
+    float hw = float(SW) * 0.5f / Zoom; float hh = float(SH) * 0.5f / Zoom;
+    if (hw * 2 < 3200) { CamX = CamX < hw ? hw : (CamX > 3200 - hw ? 3200 - hw : CamX); }
+    if (hh * 2 < 1800) { CamY = CamY < hh ? hh : (CamY > 1800 - hh ? 1800 - hh : CamY); }
+    Rect(0, 0, SW, SH, ucolor(93, 80, 64, 255));
+    DrawTown();
+    DrawPanel();
+}
+
+#endif
+}
