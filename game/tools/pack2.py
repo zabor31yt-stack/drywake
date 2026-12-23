@@ -32,7 +32,7 @@ for look,n in LOOK.items():
         if folk:x0-=1 # keeps this sheet distinct from the hero's one
         Image.fromarray(c[:,y0:y1,:,x0:x1].reshape((y1-y0)*6,q*(x1-x0),4)).save(O+f'f{k}.png',optimize=True)
         txt+=[look,m,q,int(x1-x0),int(y1-y0),int(w//2-x0),int(foot-y0),k];k+=1
-    if look<6:
+    if look<7:
         c=Image.fromarray(a[2*h:3*h,0:w]);c=c.crop((w//2-30,2,w//2+34,h-14));c.save(WEB+f'face{look}.png')
 open(O+'figs.json','w').write(' '.join(map(str,txt)));import json;json.dump(meta,open('/home/claude/lib/ours.json','w'));print(k,'sheets, KB',sum(os.path.getsize(O+f) for f in os.listdir(O) if f[0]=='f')//1024,'page KB',sum(os.path.getsize(L+f) for f in os.listdir(L))//1024,'texture MB',sum(txt[i+2]*txt[i+3]*txt[i+4]*24 for i in range(0,len(txt),8))/1e6)
 for i in range(5):

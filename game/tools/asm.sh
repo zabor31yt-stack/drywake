@@ -13,7 +13,32 @@ k2="    Module.setStatus('Downloading...');";assert s.count(k2)==1
 s=s.replace(k2,'''    // the game fills the whole window, sharp on dense screens but never wider than 2200 pixels
     (function () {
       var real = window.devicePixelRatio || 1;
-      function k() { return Math.max(1, Math.min(real, 2, 2200 / Math.max(innerWidth, innerHeight))); }
+      // one density for the whole visit, counted for the full screen: the engine cannot change it on the way
+      var cap = 2200;
+      try { cap = +localStorage.getItem('dw.cap') || cap; } catch (e) {}
+      var fixed = Math.max(1, Math.min(real, 2, cap / Math.max(screen.width, screen.height, 1)));
+      // a slow computer gets fewer pixels on the next visit
+      document.addEventListener('dw-alive', function () {
+        var from = 0, n = 0, bad = 0, warm = performance.now() + 6000, told = false;
+        requestAnimationFrame(function tick(t) {
+          if (told) { return; }
+          requestAnimationFrame(tick);
+          if (document.hidden || t < warm) { from = t; n = 0; return; }
+          n++;
+          if (t - from < 4000) { return; }
+          bad = n * 1000 / (t - from) < 35 ? bad + 1 : 0; from = t; n = 0;
+          if (bad > 1 && cap > 1300 && fixed > 1) {
+            told = true;
+            try { localStorage.setItem('dw.cap', cap > 1700 ? 1700 : 1300); } catch (e) { return; }
+            var d = document.createElement('button');
+            d.type = 'button'; d.textContent = 'Slow picture? Press to load a lighter one';
+            d.style.cssText = 'position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.9);border:1px solid #f0b45a;cursor:pointer';
+            d.onclick = function () { location.reload(); };
+            document.body.append(d); setTimeout(function () { d.remove(); }, 20000);
+          }
+        });
+      }, { once: true });
+      function k() { return fixed; }
       // the engine asks for the density on its own, so it must get the same number
       Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: k });
       Object.defineProperty(Module, 'foScreenWidth', { enumerable: true, get: function () { return Math.round(innerWidth * k()); } });
@@ -27,9 +52,10 @@ s=s.replace(k2,'''    // the game fills the whole window, sharp on dense screens
       });
     })();
 '''+k2)
+k3="if (event.key === 'F8') {";assert s.count(k3)==1;s=s.replace(k3,"if (event.key === 'F8' && event.ctrlKey) {",1)
 open(p,'w').write(s)
 P
 du -sh $B/web $B/game
 cp /home/claude/port/faces/*.png $B/web/
 
-cd /home/claude/port && python3 lookmap.py | tail -1 && cp look.js look.json $B/web/
+cd /home/claude/port && python3 lookmap.py | tail -1 && cp look.js look.json cursors.js $B/web/

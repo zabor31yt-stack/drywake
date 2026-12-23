@@ -1,4 +1,16 @@
-  <style>#canvas{cursor:none!important}#dw-art[hidden],[hidden]{display:none!important}</style>
+  <style>#dw-art[hidden],[hidden]{display:none!important}</style>
+  <script src="cursors.js"></script>
+  <script>
+    // the game names the cursor it wants in its log; the page shows it
+    (function () {
+      var log = console.log;
+      console.log = function (t) {
+        var m = typeof t === 'string' && /cur\|(\d+)/.exec(t);
+        if (m) { DWCur.set(+m[1]); document.dispatchEvent(new Event('dw-alive')); return; }
+        return log.apply(console, arguments);
+      };
+    })();
+  </script>
   <script src="look.js"></script>
   <div id="dw-lost" style="display:none;position:fixed;inset:auto 0 0 0;padding:14px;text-align:center;font:16px/1.4 sans-serif;color:#fff4e2;background:#a5502f;z-index:9">Connection lost. Reconnecting...</div>
   <script>
@@ -34,6 +46,12 @@
       function go() { try { var p = ask.call(root, { navigationUI: 'hide' }); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} canvas.focus(); }
       function show() { btn.hidden = !ask || !!full(); }
       try { off = sessionStorage.getItem('dw.window') === '1'; } catch (e) {}
+      // F11 as in the original
+      window.addEventListener('keydown', function (e) {
+        if (e.key !== 'F11' || !ask) { return; }
+        e.preventDefault(); e.stopPropagation();
+        if (full()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { off = false; go(); }
+      }, true);
       if (ask) {
         show();
         btn.addEventListener('click', function () { off = false; try { sessionStorage.removeItem('dw.window'); } catch (e) {} go(); });

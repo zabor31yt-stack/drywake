@@ -5,9 +5,12 @@ const PAL=Uint8Array.from(atob("AAAAAOzs7P/c3Nz/zMzM/7y8vP+wsLD/oKCg/5CQkP+AgID/
 // who is drawn by which set of frames
 const WHO={0:'hmlthr',1:'hmjmps',2:'hmwarr',3:'hmmetl',4:'hmcmbt',5:'hmbjmp',6:'hmmaxx',10:'nmvalt',11:'nmpeas',12:'nmgrch',13:'nmdocc',14:'nfprim',20:'mascp2',21:'mascrp'};
 const ACTS=['aa','ab','at','ao','aq','ak','al','ba','ha','hb','hh','hj','hi'];
-const THING={tree:['tree1','tree2','tree3'],rock:['rock07','rock06','rock08','rock03'],bush:['weed03','weed02','bush1'],barrel:['barrel2','barrel'],crate:['boxes3','boxes1'],well:['well1'],torch:['flamp4'],totem:['sklpole2','sklpole3'],table:['table2'],head:['head2'],stall:['table6'],counter:['ltable1'],ribs:['bone03']};
+const THING={tree:['tree1','tree2','tree3'],rock:['rock07','rock06','rock08','rock03'],bush:['weed03','weed02','bush1'],barrel:['barrel2','barrel'],crate:['crate4','boxes3','boxes1'],well:['well1'],torch:['flamp4'],totem:['sklpole2','sklpole3'],table:['table2'],head:['head2'],stall:['table6'],counter:['ltable1'],ribs:['bone03'],chest:['chest1','footlkr1','chest1']};
+// things of our own map have no twin there: they keep the shape and take the stone, the colours and the grain of the original
+const SKIN={cliff:'mount02',shelter:'',wall:'',roof:'',hut:'',tent:'',fence:''};
+const CURS=['stdarrow','acttohit','talkn','usegetn','lookn','scrnorth','scrneast','screast','scrseast','scrsouth','scrswest','scrwest','scrnwest'];
 const LAND=['edg5000','edg5001','edg5002','edg5003','edg5004','edg5005','edg5006','edg5007','edg5008','edg6000','edg6008','edg3001'];
-const need=n=>{let m=n.match(/critters[\\/]([a-z0-9]{6})([a-z]{2})\.frm$/);if(m)return Object.values(WHO).includes(m[1])&&ACTS.includes(m[2])?m[1]+m[2]:'';m=n.match(/art[\\/](?:scenery|tiles)[\\/]([a-z0-9]+)\.frm$/);return m&&(LAND.includes(m[1])||Object.values(THING).flat().includes(m[1]))?m[1]:''};
+const need=n=>{let m=n.match(/critters[\\/]([a-z0-9]{6})([a-z]{2})\.frm$/);if(m)return Object.values(WHO).includes(m[1])&&ACTS.includes(m[2])?m[1]+m[2]:'';m=n.match(/art[\\/](?:scenery|tiles|items|walls|intrface)[\\/]([a-z0-9]+)\.frm$/);return m&&(LAND.includes(m[1])||CURS.includes(m[1])||Object.values(SKIN).includes(m[1])||Object.values(THING).flat().includes(m[1]))?m[1]:''};
 async function dat(file){const t=new DataView(await file.slice(file.size-8).arrayBuffer()),ts=t.getUint32(0,true);if(t.getUint32(4,true)!==file.size||ts>file.size)throw Error('Это не архив Fallout 2');
  const b=await file.slice(file.size-ts-8,file.size-8).arrayBuffer(),v=new DataView(b),n=v.getUint32(0,true),out=[];let p=4;for(let i=0;i<n;i++){const l=v.getUint32(p,true),name=new TextDecoder('latin1').decode(new Uint8Array(b,p+4,l)).toLowerCase();p+=4+l;out.push({name,z:v.getUint8(p),packed:v.getUint32(p+5,true),off:v.getUint32(p+9,true)});p+=13}return out}
 async function zip(file){const n0=Math.max(0,file.size-66000),t=new DataView(await file.slice(n0).arrayBuffer());let i=t.byteLength-22;while(i>=0&&t.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw Error('Это не архив ZIP');
@@ -19,6 +22,8 @@ const tx=async(m,f)=>{const d=await db();return new Promise((r,j)=>{const t=d.tr
 const all=async()=>{const k=await tx('readonly',s=>s.getAllKeys()),v=await tx('readonly',s=>s.getAll());return new Map(k.map((x,i)=>[x,v[i]]))};
 window.DWOwn={
  count:async()=>{try{return await tx('readonly',s=>s.count())}catch(e){return 0}},
+ // what is here: people, villagers, scorpions, land and things, cursors
+ async sets(){let k=[];try{k=await tx('readonly',s=>s.getAllKeys())}catch(e){}const h=n=>k.some(x=>x.startsWith(n)&&x.length===8);return[['Heroes','fo_art_critters_h.zip',h('hmlthr')],['Villagers','fo_art_critters_n.zip',h('nmpeas')],['Scorpions','fo_art_critters_m.zip',h('mascrp')],['Land and things','fo_art.zip',k.includes(LAND[0])&&k.includes('mount02')],['Cursors','fo_art.zip',k.includes('stdarrow')]]},
  clear:()=>tx('readwrite',s=>s.clear()),
  async add(files){let n=0;const bad=[];for(const f of files){try{const L=await(/\.zip$/i.test(f.name)?zip(f):dat(f)),got=[];for(const e of L){const k=need(e.name);if(k)got.push([k,await read(f,e)])}
   if(got.length)await tx('readwrite',s=>{for(const[k,v]of got)s.put(v,k)});else bad.push(f.name);n+=got.length}catch(e){bad.push(f.name)}}return{n,bad}}};
@@ -38,7 +43,16 @@ function land(X,Y,w,h){const T=LAND.filter(k=>own.has(k));if(!T.length)return nu
  for(let a=-60;a<130;a++)for(let b=-60;b<130;b++){const x=a*48+b*32-X-48,y=-a*12+b*24-Y;if(x<-80||y<-36||x>w||y>h)continue;const r=Math.imul(a*7919+b*104729+77,2654435761)>>>16;g.drawImage(F(T[r%T.length])[0][0].im(),x,y)}return g}
 function thing(t,i,w,h,ax,ay){const L=(THING[t]||[]).filter(k=>own.has(k));if(!L.length)return null;const f=F(L[i%L.length])[0][0],c=new OffscreenCanvas(w,h),g=c.getContext('2d');g.imageSmoothingQuality='high';const k=Math.min(1.5,w/f.w,(ay+9)/f.h);
  g.drawImage(f.im(),Math.max(0,Math.min(w-f.w*k,ax-f.w*k/2)),Math.max(0,Math.min(h-f.h*k,ay+9-f.h*k)),f.w*k,f.h*k);return g}
-const make=(r,w,h)=>r[0]==='f'?figure(...r.slice(1)):r[0]==='g'?land(r[1],r[2],w,h):thing(r[1],r[2],w,h,r[3],r[4]);
+// nearest colour of the original's palette
+const near=new Map,pal=(r,g,b)=>{const q=r>>3<<10|g>>3<<5|b>>3;let k=near.get(q);if(k===undefined){let best=1e9;k=1;for(let i=1;i<229;i++){const x=PAL[i*4]-r,y=PAL[i*4+1]-g,z=PAL[i*4+2]-b,d=x*x*3+y*y*4+z*z*2;if(d<best){best=d;k=i}}near.set(q,k)}return k*4};
+function skin(e){const t=e.r[1],{w,h}=e;if(!own.has(LAND[0]))return null;const W=Math.ceil(w/1.5),H=Math.ceil(h/1.5),a=new OffscreenCanvas(w,h);a.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(e.was),w,h),0,0);
+ const c=new OffscreenCanvas(W,H),g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(a,0,0,W,H);const im=g.getImageData(0,0,W,H),d=im.data,f=SKIN[t]&&F(SKIN[t]);let s=null,n=0,sum=0;
+ if(f){const p=f[0][0],sw=Math.floor(p.w*.8),sh=Math.floor(p.h*.66),q=new OffscreenCanvas(W,H),o=q.getContext('2d');for(let y=0,k=0;y<H;y+=sh,k++)for(let x=-(k%2)*sw/2;x<W;x+=sw)o.drawImage(p.im(),p.w*.13,p.h*.08,sw,sh,Math.floor(x),y,sw,sh);s=o.getImageData(0,0,W,H).data}
+ const lum=i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11;for(let i=0;i<d.length;i+=4)if(d[i+3]>127){sum+=lum(i);n++}const mid=sum/Math.max(1,n);
+ for(let i=0;i<d.length;i+=4){if(d[i+3]<128){d[i+3]=0;continue}let r=d[i],G=d[i+1],b=d[i+2];const rust=r>G*1.45;if(s&&s[i+3]&&!rust){const k=Math.min(1.7,Math.max(.3,Math.pow(lum(i)/mid,.95)))*1.1;r=s[i]*k;G=s[i+1]*k;b=s[i+2]*k}const k=pal(Math.min(255,r),Math.min(255,G),Math.min(255,b));d[i]=PAL[k];d[i+1]=PAL[k+1];d[i+2]=PAL[k+2];d[i+3]=255}
+ g.putImageData(im,0,0);const out=new OffscreenCanvas(w,h),u=out.getContext('2d');u.imageSmoothingEnabled=false;u.drawImage(c,0,0,W,H,0,0,w,h);return u}
+const make=(e,r=e.r,w=e.w,h=e.h)=>r[0]==='f'?figure(...r.slice(1)):r[0]==='g'?land(r[1],r[2],w,h):thing(r[1],r[2],w,h,r[3],r[4])||skin(e);
+const curs=()=>{if(window.DWCur)DWCur.from(on&&own.has('stdarrow')?n=>{const f=F(n);return f&&f[0][0].im()}:null)};
 
 const P=WebGL2RenderingContext.prototype,sub=P.texSubImage2D,seen=[];let early=[],sizes=null,gl0=null;
 const sum=b=>{let k=2166136261;for(let i=0;i<b.length;i+=388)if(b[i+3])for(let j=0;j<4;j++)k=Math.imul(k^b[i+j],16777619)>>>0;return k};
@@ -53,17 +67,19 @@ function put(e,data){const g=gl0,{w,h}=e,W=w+2,b=new Uint8Array(W*(h+2)*4),s=new
  const ps=[g.UNPACK_ALIGNMENT,g.UNPACK_ROW_LENGTH,g.UNPACK_SKIP_ROWS,g.UNPACK_SKIP_PIXELS,g.UNPACK_FLIP_Y_WEBGL,g.UNPACK_PREMULTIPLY_ALPHA_WEBGL],old=ps.map(p=>g.getParameter(p)),bt=g.getParameter(g.TEXTURE_BINDING_2D),bb=g.getParameter(g.PIXEL_UNPACK_BUFFER_BINDING);
  g.bindBuffer(g.PIXEL_UNPACK_BUFFER,null);ps.forEach((p,i)=>g.pixelStorei(p,i?(i>3?false:0):4));g.bindTexture(g.TEXTURE_2D,e.tex);if(g.isTexture(e.tex))sub.call(g,g.TEXTURE_2D,0,e.x-1,e.y-1,W,h+2,g.RGBA,g.UNSIGNED_BYTE,b);
  g.bindTexture(g.TEXTURE_2D,bt);ps.forEach((p,i)=>g.pixelStorei(p,old[i]));g.bindBuffer(g.PIXEL_UNPACK_BUFFER,bb)}
-function work(){const t=performance.now();while(queue.length&&performance.now()-t<12){const e=queue.shift();try{if(on){const g=make(e.r,e.w,e.h);if(g){put(e,g.getImageData(0,0,e.w,e.h).data);e.dirty=true}}else if(e.dirty){put(e,e.was);e.dirty=false}}catch(x){console.log('own art: '+x.message)}}
+function work(){const t=performance.now();while(queue.length&&performance.now()-t<12){const e=queue.shift();try{if(on){const g=make(e);if(g){put(e,g.getImageData(0,0,e.w,e.h).data);e.dirty=true}}else if(e.dirty){put(e,e.was);e.dirty=false}}catch(x){console.log('own art: '+x.message)}}
  if(queue.length)setTimeout(work,0);else{busy=false;for(const k in memo)delete memo[k]}}
-function button(){const b=document.createElement('button');b.type='button';b.id='dw-art';b.style.cssText='position:fixed;right:10px;top:78px;z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer';document.body.append(b);return b}
 const canvasFocus=()=>document.getElementById('canvas').focus();
-ready.then(ok=>{const b=button();
- if(!ok){b.textContent='Art: Drywake';b.title='Show my own art files instead';
-  const box=document.createElement('div');box.hidden=true;box.style.cssText='position:fixed;right:10px;top:122px;z-index:8;width:290px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:14px;font:15px/1.4 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.95);border:1px solid #6e543a';
-  box.innerHTML='<p style="margin:0 0 10px">Choose art files on this device: critter.dat, master.dat or fo_art .zip, several at once. They stay in this browser.</p><input type="file" multiple accept=".dat,.zip,.DAT,.ZIP" aria-label="Art files" style="max-width:100%;color:inherit"><p role="status" style="margin:10px 0 0"></p>';document.body.append(box);
-  const st=box.querySelector('[role=status]');b.onclick=()=>{box.hidden=!box.hidden;canvasFocus()};
-  box.querySelector('input').onchange=async e=>{st.textContent='Reading...';const r=await DWOwn.add(e.target.files);if(r.n){try{localStorage.setItem('dw.own','1')}catch(x){}location.reload()}else st.textContent='Nothing useful in: '+r.bad.join(', ')};return}
+const BTN='padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer';
+function panel(have){const row=document.createElement('div');row.style.cssText='position:fixed;right:10px;top:78px;z-index:8;display:flex;gap:6px';const b=document.createElement('button'),p=document.createElement('button');b.type=p.type='button';b.id='dw-art';p.id='dw-files';b.style.cssText=p.style.cssText=BTN;p.textContent='Files';p.title='Add art files, see what is missing';p.setAttribute('aria-expanded','false');row.append(b,p);
+ const box=document.createElement('div');box.hidden=true;box.id='dw-box';box.style.cssText='position:fixed;right:10px;top:122px;z-index:8;width:310px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:14px;font:15px/1.4 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.96);border:1px solid #6e543a';
+ box.innerHTML='<p style="margin:0 0 8px">Original pictures from your own files. Pick several at once. They stay in this browser.</p><ul style="list-style:none;margin:0 0 10px;padding:0"></ul><input type="file" multiple accept=".dat,.zip,.DAT,.ZIP" aria-label="Art files" style="max-width:100%;color:inherit"><p role="status" style="margin:10px 0 0"></p>';document.body.append(row,box);
+ const ul=box.querySelector('ul'),st=box.querySelector('[role=status]'),list=async()=>{ul.textContent='';for(const[n,f,ok]of await DWOwn.sets()){const l=document.createElement('li');l.textContent=ok?n+': ready':n+': add '+f;l.style.color=ok?'#a9c77f':'#f0b45a';ul.append(l)}};
+ p.onclick=()=>{box.hidden=!box.hidden;p.setAttribute('aria-expanded',String(!box.hidden));if(!box.hidden)list();else canvasFocus()};
+ box.querySelector('input').onchange=async e=>{st.textContent='Reading...';const r=await DWOwn.add(e.target.files);if(r.n){try{localStorage.setItem('dw.own','1')}catch(x){}st.textContent='Done. Loading the game again...';await list();setTimeout(()=>location.reload(),700)}else st.textContent='Nothing useful in: '+r.bad.join(', ')};
+ if(!have){b.textContent='Art: Drywake';b.onclick=()=>p.click()}return b}
+ready.then(ok=>{const b=panel(ok);if(!ok)return;
  for(const e of early){e.r=sizes.get(e.w+'x'+e.h+'x'+e.k);if(e.r)seen.push(e)}early=[];try{on=localStorage.getItem('dw.own')!=='0'}catch(e){on=true}
- const say=()=>b.textContent=on?'Art: original':'Art: Drywake';b.onclick=()=>{on=!on;try{localStorage.setItem('dw.own',on?'1':'0')}catch(e){}say();queue.length=0;seen.forEach(plan);canvasFocus()};say();seen.forEach(plan)});
+ const say=()=>{b.textContent=on?'Art: original':'Art: Drywake';curs()};b.onclick=()=>{on=!on;try{localStorage.setItem('dw.own',on?'1':'0')}catch(e){}say();queue.length=0;seen.forEach(plan);canvasFocus()};say();seen.forEach(plan)});
 window.DWSeen=seen;
 })();

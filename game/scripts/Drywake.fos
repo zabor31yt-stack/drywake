@@ -259,7 +259,7 @@ void EnterWorld(Player unloginedPlayer, string nick, int look)
     Critter cr = Game.CreateCritter(PlayerPid, true);
     string name = nick.length() > 14 ? nick.substr(0, 14) : nick;
     cr.Nick = name.isEmpty() ? "Drifter" : name;
-    cr.Look = look < 0 || look > 5 ? 0 : look;
+    cr.Look = look < 0 || look > 6 ? 0 : look;
     cr.MaxHp = 60;
     cr.Hp = 60;
     cr.Ap = ApMax;
