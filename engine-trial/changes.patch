@@ -1,0 +1,280 @@
+diff --git a/Examples/MinimalMultiplayer/FOnlineMinimalMultiplayer.fomain b/Examples/MinimalMultiplayer/FOnlineMinimalMultiplayer.fomain
+index 3e18084..2c6976d 100644
+--- a/Examples/MinimalMultiplayer/FOnlineMinimalMultiplayer.fomain
++++ b/Examples/MinimalMultiplayer/FOnlineMinimalMultiplayer.fomain
+@@ -370,7 +370,7 @@ Server.CollapseLogOnStart = False
+ Server.MaxServerLogLines = 1000
+ Server.LockMaxWaitTime = 100
+ Server.WorkerThreads = 2
+-Server.SingleThreadedLogic = False
++Server.SingleThreadedLogic = True
+ Server.WriteHealthFile = False
+ Server.ProtoMapGridType = Dynamic
+ Server.MapInstanceGridType = Dynamic
+diff --git a/Examples/MinimalMultiplayer/Scripts/Tutorial.fos b/Examples/MinimalMultiplayer/Scripts/Tutorial.fos
+index e877cc7..4096017 100644
+--- a/Examples/MinimalMultiplayer/Scripts/Tutorial.fos
++++ b/Examples/MinimalMultiplayer/Scripts/Tutorial.fos
+@@ -76,20 +76,27 @@ void RunContentTest()
+ [[ServerRemoteCall]] [[Async]]
+ void EnterWorld(Player unloginedPlayer)
+ {
+-    hstring[] mapPids = {MapPid};
+-    Location location = Game.CreateLocation(LocationPid, mapPids);
+-    Map map = location.GetMapByIndex(0);
++    // Trial: everybody joins one shared map
++    if (Game.GetMap(MapPid, 0) == null) {
++        hstring[] mapPids = {MapPid};
++        Game.CreateLocation(LocationPid, mapPids);
++    }
++    Map? found = Game.GetMap(MapPid, 0);
++    if (found == null) {
++        return;
++    }
++    Map map = found;
+     Critter playerCritter = Game.CreateCritter(PlayerPid, true);
+ 
+-    Game.Sync(array<Entity> = {unloginedPlayer, location, map, playerCritter});
+-    playerCritter.TransferToMap(map, mpos(25, 25), mdir(0));
+-    map.AddCritter(GuidePid, mpos(27, 25), mdir(0));
+-    map.AddItem(mpos(23, 25), SupplyPid);
++    Game.Sync(array<Entity> = {unloginedPlayer, map, playerCritter});
++    int count = map.GetCritters(PlayerPid, CritterFindType::Any).length();
++    playerCritter.LookDistance = 60;
++    playerCritter.TransferToMap(map, mpos(22 + count * 3, 25), mdir(0));
+ 
+     unloginedPlayer.SetName("TutorialPlayer");
+     unloginedPlayer.TutorialAccount = "tutorial";
+     Player player = Game.LoginPlayerToNewRecord(unloginedPlayer);
+-    Game.Sync(array<Entity> = {player, location, map, playerCritter});
++    Game.Sync(array<Entity> = {player, map, playerCritter});
+     player.SwitchCritter(playerCritter);
+     player.ClientCall.WorldReady(SupplyPid);
+ 
+@@ -149,6 +156,8 @@ void InitClient()
+     Game.OnMapLoaded.Subscribe(OnMapLoaded);
+     Game.OnRenderIface.Subscribe(OnRenderIface);
+     Game.OnKeyDown.Subscribe(OnKeyDown);
++    Game.OnMouseDown.Subscribe(OnMouseDown);
++    Game.OnTouchTap.Subscribe(OnTouchTap);
+ }
+ 
+ [[Event]]
+@@ -218,11 +227,56 @@ void OnKeyDown(KeyCode key, string text)
+     }
+ }
+ 
++void WalkTo(ipos pos)
++{
++    if (!HasCurMap || !HasChosen) {
++        return;
++    }
++
++    mpos hex;
++    if (CurMap.GetHexAtScreenPos(pos, hex)) {
++        Chosen.MoveToHex(hex, ipos(0, 0), 250);
++    }
++}
++
++[[Event]]
++void OnMouseDown(MouseButton button)
++{
++    WalkTo(Game.MousePos);
++}
++
++[[Event]]
++void OnTouchTap(ipos screenPos)
++{
++    WalkTo(screenPos);
++}
++
++void DrawTrial()
++{
++    for (int y = 5; y < 45; y++) {
++        for (int x = 5; x < 45; x++) {
++            ipos p = CurMap.GetHexScreenPos(mpos(x, y));
++            DrawFilledRect(p.x - 2, p.y - 1, 4, 2, ucolor(110, 92, 70, 255));
++        }
++    }
++
++    Critter[] crs = CurMap.GetCritters(CritterFindType::Any);
++    for (int i = 0; i < crs.length(); i++) {
++        ipos p = CurMap.GetHexScreenPos(crs[i].Hex);
++        bool own = HasChosen && crs[i] == Chosen;
++        DrawFilledRect(p.x - 7, p.y - 40, 14, 40, own ? ucolor(208, 96, 47, 255) : ucolor(74, 118, 114, 255));
++        DrawFilledRect(p.x - 5, p.y - 52, 10, 11, ucolor(233, 223, 205, 255));
++    }
++
++    StatusText = "Players on this map: " + crs.length() + ". Click or tap to walk.";
++}
++
+ [[Event]]
+ void OnRenderIface()
+ {
+     if (HasCurMap) {
+         CurMap.DrawMap();
++        DrawTrial();
+     }
+ 
+     DrawFilledRect(20, 20, 620, 116, ucolor(17, 24, 28, 230));
+diff --git a/Examples/MinimalMultiplayer/generate_config.py b/Examples/MinimalMultiplayer/generate_config.py
+index 1482941..b134959 100644
+--- a/Examples/MinimalMultiplayer/generate_config.py
++++ b/Examples/MinimalMultiplayer/generate_config.py
+@@ -26,6 +26,7 @@ def resolve_engine_root() -> Path:
+ OVERRIDES = {
+     "Common.GameName": "FOnline Minimal Multiplayer",
+     "Common.GameVersion": "0.1.0",
++    "Server.SingleThreadedLogic": "True",
+     "Network.ServerPort": "4010",
+     "Network.WebSocketPort": "4011",
+     "Client.Language": "engl",
+diff --git a/Source/Common/PropertiesSerializer.cpp b/Source/Common/PropertiesSerializer.cpp
+index 4439e49..e9191dc 100644
+--- a/Source/Common/PropertiesSerializer.cpp
++++ b/Source/Common/PropertiesSerializer.cpp
+@@ -4,6 +4,27 @@
+ #include "PropertiesSerializer.h"
+ 
+ #include "EntityProtos.h"
++#ifdef __EMSCRIPTEN__
++// Local trial patch: libc++ of Emscripten 4.0.9 has no floating-point from_chars
++#include <cstdlib>
++#include <string>
++#include <system_error>
++namespace trial_compat {
++struct Result { const char* ptr; std::errc ec; };
++template<typename T> auto parse_float(const char* b, const char* e, T& v) -> Result {
++    const std::string s(b, e);
++    char* end = nullptr;
++    const double d = std::strtod(s.c_str(), &end);
++    if (end == s.c_str()) { return {b, std::errc::invalid_argument}; }
++    v = static_cast<T>(d);
++    return {b + (end - s.c_str()), std::errc {}};
++}
++}
++#define TRIAL_FC trial_compat::parse_float
++#else
++#define TRIAL_FC std::from_chars
++#endif
++
+ 
+ FO_BEGIN_NAMESPACE
+ 
+@@ -680,7 +701,7 @@ static auto ParseStrictFloatText(string_view text) -> float64_t
+     }
+ 
+     float64_t parsed_value {0.0};
+-    auto parse_result {std::from_chars(ptr, end_ptr, parsed_value)};
++    auto parse_result {TRIAL_FC(ptr, end_ptr, parsed_value)};
+ 
+     if (parse_result.ec != std::errc() || parse_result.ptr != end_ptr) {
+         throw PropertySerializationException("Invalid numeric value", text);
+diff --git a/Source/Common/SpriteGeometry.cpp b/Source/Common/SpriteGeometry.cpp
+index 3dd4eac..e0e0ad7 100644
+--- a/Source/Common/SpriteGeometry.cpp
++++ b/Source/Common/SpriteGeometry.cpp
+@@ -6,6 +6,27 @@
+ #include "ConfigFile.h"
+ #include "FileSystem.h"
+ #include "Geometry.h"
++#ifdef __EMSCRIPTEN__
++// Local trial patch: libc++ of Emscripten 4.0.9 has no floating-point from_chars
++#include <cstdlib>
++#include <string>
++#include <system_error>
++namespace trial_compat {
++struct Result { const char* ptr; std::errc ec; };
++template<typename T> auto parse_float(const char* b, const char* e, T& v) -> Result {
++    const std::string s(b, e);
++    char* end = nullptr;
++    const double d = std::strtod(s.c_str(), &end);
++    if (end == s.c_str()) { return {b, std::errc::invalid_argument}; }
++    v = static_cast<T>(d);
++    return {b + (end - s.c_str()), std::errc {}};
++}
++}
++#define TRIAL_FC trial_compat::parse_float
++#else
++#define TRIAL_FC std::from_chars
++#endif
++
+ 
+ FO_BEGIN_NAMESPACE
+ 
+@@ -707,7 +728,7 @@ static auto ParseGeometryFloats(const map<string_view, string_view>& values, str
+         float32_t value {};
+         auto token_begin {make_nptr(token.data())};
+         ptr<const char> token_end {token_begin.offset(token.size())};
+-        auto parse_result {std::from_chars(token_begin.get(), token_end.get(), value)};
++        auto parse_result {TRIAL_FC(token_begin.get(), token_end.get(), value)};
+         FO_VERIFY_AND_THROW(parse_result.ec == std::errc {} && parse_result.ptr == token_end.get() && std::isfinite(value), "Sprite geometry number contains invalid text", file_name, section_name, key, token);
+         result.emplace_back(value);
+     }
+diff --git a/Source/Essentials/StringUtils.cpp b/Source/Essentials/StringUtils.cpp
+index 1d0550f..d81f3bc 100644
+--- a/Source/Essentials/StringUtils.cpp
++++ b/Source/Essentials/StringUtils.cpp
+@@ -12,6 +12,27 @@
+ #include <Windows.h>
+ #endif
+ #include "WinApiUndef.inc"
++#ifdef __EMSCRIPTEN__
++// Local trial patch: libc++ of Emscripten 4.0.9 has no floating-point from_chars
++#include <cstdlib>
++#include <string>
++#include <system_error>
++namespace trial_compat {
++struct Result { const char* ptr; std::errc ec; };
++template<typename T> auto parse_float(const char* b, const char* e, T& v) -> Result {
++    const std::string s(b, e);
++    char* end = nullptr;
++    const double d = std::strtod(s.c_str(), &end);
++    if (end == s.c_str()) { return {b, std::errc::invalid_argument}; }
++    v = static_cast<T>(d);
++    return {b + (end - s.c_str()), std::errc {}};
++}
++}
++#define TRIAL_FC trial_compat::parse_float
++#else
++#define TRIAL_FC std::from_chars
++#endif
++
+ 
+ FO_BEGIN_NAMESPACE
+ 
+@@ -766,7 +787,7 @@ static auto convert_to_number(string_view sv, T& value) noexcept -> bool
+ 
+             auto parse_begin {make_nptr(parse_sv.data())};
+             ptr<const char> parse_end {parse_begin.offset(parse_sv.size())};
+-            auto result {std::from_chars(parse_begin.get(), parse_end.get(), value)};
++            auto result {TRIAL_FC(parse_begin.get(), parse_end.get(), value)};
+             return result.ec == std::errc() && parse_end == result.ptr && std::isfinite(value);
+         }
+     }
+diff --git a/Source/Server/NetworkServer-Asio.cpp b/Source/Server/NetworkServer-Asio.cpp
+index cb05fed..835461b 100644
+--- a/Source/Server/NetworkServer-Asio.cpp
++++ b/Source/Server/NetworkServer-Asio.cpp
+@@ -232,7 +232,7 @@ void NetworkServerConnection_Asio::DisconnectImpl()
+ 
+ NetworkServer_Asio::NetworkServer_Asio(ptr<ServerNetworkSettings> settings, NewConnectionCallback callback) :
+     _settings {settings},
+-    _acceptor(_context, asio::ip::tcp::endpoint(asio::ip::tcp::v6(), numeric_cast<uint16_t>(settings->Network.ServerPort))),
++    _acceptor(_context, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), numeric_cast<uint16_t>(settings->Network.ServerPort))),
+     _connectionCallback {std::move(callback)}
+ {
+     AcceptNext();
+diff --git a/Source/Server/NetworkServer-WebSockets.cpp b/Source/Server/NetworkServer-WebSockets.cpp
+index 91dcc8c..3598e22 100644
+--- a/Source/Server/NetworkServer-WebSockets.cpp
++++ b/Source/Server/NetworkServer-WebSockets.cpp
+@@ -328,7 +328,7 @@ NetworkServer_WebSockets<Secured>::NetworkServer_WebSockets(ptr<ServerNetworkSet
+ #endif
+ 
+     websocketpp::lib::error_code listen_error {};
+-    _server.listen(asio::ip::tcp::v6(), numeric_cast<uint16_t>(settings->Network.WebSocketPort), listen_error);
++    _server.listen(asio::ip::tcp::v4(), numeric_cast<uint16_t>(settings->Network.WebSocketPort), listen_error);
+ 
+     if (listen_error) {
+         throw NetworkServerException("Can't listen for WebSocket connections", settings->Network.WebSocketPort, GetAsioErrorText(listen_error));

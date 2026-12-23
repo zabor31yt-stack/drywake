@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drywake</title>
+<meta name="claude:search" content="Drywake: a browser isometric hex RPG prototype on one map. The player walks and runs through a walled scrap town on a dry seabed, talks to residents, searches crates, shoots scuttler crabs and wreckers outside the gates, and sees other players online. Has a touch joystick for phones. Dark, rusty, gritty look.">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b1815;--pan:#27221d;--line:#5a4c3e;--ink:#e9dfcd;--dim:#b5a68f;--hot:#d0602f;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Saira Semi Condensed",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,input{font:inherit;color:inherit}input{user-select:text;-webkit-user-select:text}
+button{min-height:44px;padding:6px 13px;border:2px solid var(--line);background:var(--pan);border-radius:3px;cursor:pointer;font-weight:700}
+button:hover{background:#38302a}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid #f0b45a;outline-offset:2px}
+.hot{background:var(--hot);border-color:#e98a59;color:#180b05}.hot:hover{background:#e4733f}
+input{min-height:44px;background:#100e0c;border:2px solid var(--line);border-radius:3px;padding:8px 12px}
+h1,b.t{font:400 20px/1.1 "Saira Stencil One",sans-serif;margin:0;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="g" aria-label="Map of Drywake. Click the ground to walk, click an enemy to shoot."></canvas>
+<div id="hurt"></div>
+<style>
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px #a11c0c;opacity:0}
+#plate,#vit{position:fixed;left:calc(10px + var(--sl));background:var(--pan);border:2px solid var(--line);border-radius:3px;padding:8px 12px}
+#plate{top:calc(10px + var(--st));max-width:min(330px,62vw)}#net{font-size:14px;color:var(--dim)}#goal{font-size:15px}
+#right{position:fixed;top:calc(10px + var(--st));right:calc(10px + var(--sr));display:flex;gap:6px;align-items:center}
+#log{position:fixed;left:calc(12px + var(--sl));bottom:calc(122px + var(--sb));width:min(380px,70vw);font-size:14px;pointer-events:none;text-shadow:0 1px 2px #000,0 0 5px #000,0 0 5px #000}
+#vit{bottom:calc(10px + var(--sb));width:290px;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:30px 1fr 52px;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#hpb{height:12px;background:#100e0c}#hpb i{display:block;height:100%;width:100%;background:#b8432c}
+#apb{display:flex;gap:3px}#apb i{flex:1;height:12px;background:linear-gradient(90deg,#e0a747 calc(var(--f,0)*100%),#100e0c 0)}
+#gun{font-size:15px;display:flex;justify-content:space-between;gap:8px}#gun span:last-child{font-variant-numeric:tabular-nums;font-weight:700}
+#acts{position:fixed;right:calc(10px + var(--sr));bottom:calc(10px + var(--sb));display:flex;gap:6px;align-items:end}
+#chat{position:fixed;right:calc(10px + var(--sr));bottom:calc(62px + var(--sb));display:flex;gap:6px;width:min(400px,60vw)}#chat input{flex:1}
+#stick{position:fixed;left:0;bottom:0;width:min(47vw,300px);height:min(46vh,280px);touch-action:none;display:none}
+#base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#base{width:104px;height:104px;border:3px solid #e9dfcd99;background:#1b181577}#base::after{content:"";position:absolute;inset:-25px;border-radius:50%;border:22px solid #e9dfcd1c}
+#knob{width:48px;height:48px;background:#e9dfcdcc;border:3px solid #1b1815}
+#stick:not(.on) #base,#stick:not(.on) #knob{opacity:.5}
+#stick.run #base{border-color:var(--hot)}#stick.run #base::after{border-color:#d0602f77}#stick.run #knob{background:var(--hot)}
+.touch #stick{display:block}.touch .desk{display:none}
+.touch #plate{padding:6px 10px}.touch #plate b{font-size:16px}.touch #net,.touch #goal{font-size:13px;line-height:1.3}.touch #vit{bottom:auto;top:calc(var(--pb,84px) + 6px);width:min(236px,62vw);padding:6px 10px;gap:4px}
+.touch #log{bottom:auto;top:calc(var(--pb,84px) + 92px);font-size:13px}
+.touch #acts{display:grid;grid-template-columns:repeat(3,54px);gap:8px;justify-items:stretch}
+.touch #acts button{height:52px;padding:0;font-size:14px}.touch #fire{grid-column:2/4;grid-row:1/3;height:106px!important;border-radius:50%;font-size:22px!important;justify-self:end;width:106px}
+.touch #chat{bottom:auto;top:calc(90px + var(--st));left:10px;right:10px;width:auto;z-index:4}
+.touch.nochat #chat{display:none}
+@media (min-width:0){.touchonly{display:none}}.touch .touchonly{display:block}
+@media (max-height:480px){.touch #vit{top:calc(10px + var(--st));left:calc(50% - 118px)}.touch #plate{max-width:30vw}.touch #log{top:calc(112px + var(--st));left:calc(50% - 118px)}.touch #chat{top:calc(10px + var(--st))}}
+</style>
+<div id="plate"><b class="t">Drywake</b><div id="net">Connecting…</div><div id="goal"></div></div>
+<div id="right"><claude-people></claude-people><claude-share></claude-share></div>
+<div id="log" aria-live="polite"></div>
+<div id="vit" hidden><div class="row"><span>HP</span><div id="hpb"><i></i></div><span id="hpn"></span></div><div class="row"><span>AP</span><div id="apb"></div><span id="apn"></span></div><div id="gun"><span id="gn"></span><span id="gm"></span></div></div>
+<div id="stick" hidden aria-label="Move stick"><div id="base"></div><div id="knob"></div></div>
+<div id="acts" hidden><button id="fire" class="hot">Fire<span class="desk"> (F)</span></button><button id="rel">Reload<span class="desk"> (R)</span></button><button id="swap">Swap<span class="desk"> (Q)</span></button><button id="bag" aria-pressed="false">Bag<span class="desk"> (I)</span></button><button id="run" class="desk" aria-pressed="false">Run</button><button id="say" class="touchonly">Chat</button><button id="menu" aria-pressed="false">Test</button></div>
+<form id="chat" hidden><input id="msg" maxlength="90" autocomplete="off" placeholder="Say something" aria-label="Say something"><button>Say</button></form>
+<style>
+.win{position:fixed;background:var(--pan);border:3px solid var(--line);border-radius:4px;padding:16px;box-shadow:0 16px 50px #000b;z-index:5}
+#start{left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 20px);overflow:auto}
+#start h1{font-size:44px;margin-bottom:6px}#start p{margin:0 0 12px}#start label{font-size:14px}#start input{width:100%}
+#cols{display:flex;gap:8px;margin:12px 0}#cols button{width:44px;padding:0;border-width:3px}#cols button[aria-pressed=true]{outline:3px solid var(--ink)}
+#start .hot{width:100%;font-size:19px}#start small{display:block;margin-top:12px;font-size:14px;color:var(--dim)}
+#talk{left:50%;bottom:calc(70px + var(--sb));transform:translateX(-50%);width:min(600px,calc(100vw - 20px));display:grid;grid-template-columns:88px 1fr;gap:12px;max-height:calc(100dvh - 90px);overflow:auto}
+#talk canvas{width:88px;height:110px;background:#6e604e}#talk p{margin:4px 0 6px}#opts{display:grid;gap:6px;grid-column:1/-1}#opts button{text-align:left}
+#inv,#test{right:calc(10px + var(--sr));bottom:calc(116px + var(--sb));width:min(300px,calc(100vw - 20px))}.touch #inv,.touch #test{bottom:calc(196px + var(--sb))}
+#items{margin:8px 0 0;padding:0;list-style:none}#items li{padding:6px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+#test{display:grid;gap:8px}#test small{font-size:14px;color:var(--dim)}
+@media (max-height:480px){#talk{bottom:8px}.touch #inv,.touch #test{bottom:8px;right:210px}}
+</style>
+<form id="start" class="win"><h1>Drywake</h1><p>The sea left. The town didn't.</p><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="off"><div id="cols" role="group" aria-label="Coat colour"></div><button class="hot">Enter town</button><small id="help"></small></form>
+<div id="talk" class="win" hidden role="dialog" aria-label="Conversation"><canvas id="face" width="176" height="220"></canvas><div><b id="who" class="t"></b><p id="line"></p></div><div id="opts"></div></div>
+<div id="inv" class="win" hidden><b class="t">Bag</b><ul id="items"></ul></div>
+<div id="test" class="win" hidden><b class="t">Test settings</b><button id="cost"></button><button id="crowd"></button><button id="snd"></button><small id="perf"></small></div>
+<script type="module">
+// signs are painted with a web font, so wait for it, but no longer than 1.5 s
+await Promise.race([Promise.all([document.fonts.load('400 17px "Saira Stencil One"'),document.fonts.load('700 14px "Saira Semi Condensed"')]).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
+{
