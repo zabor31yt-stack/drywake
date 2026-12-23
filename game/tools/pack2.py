@@ -29,4 +29,3 @@ for look,n in LOOK.items():
 open(O+'figs.json','w').write(' '.join(map(str,txt)));print(txt);print('figures KB',sum(os.path.getsize(O+f) for f in os.listdir(O) if f[0]=='f')//1024)
 for i in range(5):
     b=open(F+f'sc/i{i}','rb').read();w,h,_,_=struct.unpack('4i',b[:16]);im=Image.frombytes('RGBA',(w,h),b[16:16+w*h*4]);im=im.crop(im.getbbox());q=88/max(im.size);im=im.resize((round(im.width*q),round(im.height*q)),Image.LANCZOS);c=Image.new('RGBA',(96,96));c.paste(im,((96-im.width)//2,(96-im.height)//2));c.save(O+f'i{i}.png')
-for d in ['m%d'%i for i in range(7)]+['d%d'%i for i in range(7)]+['n%d'%i for i in range(5)]+['c0','c1']:Image.open(f'/home/claude/port/art/{d}.png').save(L+d+'.webp',lossless=True)
