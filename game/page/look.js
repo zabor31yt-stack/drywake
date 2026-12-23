@@ -10,7 +10,7 @@ const THING={tree:['tree1','tree2','tree3'],rock:['rock07','rock06','rock08','ro
 const SKIN={cliff:'mount02',shelter:'',wall:'',roof:'',hut:'',tent:'',fence:''};
 const CURS=['stdarrow','acttohit','talkn','usegetn','lookn','scrnorth','scrneast','screast','scrseast','scrsouth','scrswest','scrwest','scrnwest'];
 const LAND=['edg5000','edg5001','edg5002','edg5003','edg5004','edg5005','edg5006','edg5007','edg5008','edg6000','edg6008','edg3001'];
-const need=n=>{let m=n.match(/critters[\\/]([a-z0-9]{6})([a-z]{2})\.frm$/);if(m)return Object.values(WHO).includes(m[1])&&ACTS.includes(m[2])?m[1]+m[2]:'';m=n.match(/art[\\/](?:scenery|tiles|items|walls|intrface)[\\/]([a-z0-9]+)\.frm$/);return m&&(LAND.includes(m[1])||CURS.includes(m[1])||Object.values(SKIN).includes(m[1])||Object.values(THING).flat().includes(m[1]))?m[1]:''};
+const need=n=>{let m=n.match(/sfx[\\/]([^\\/]+)\.acm$/);if(m)return window.DWSnd&&DWSnd.NAMES.has(m[1])?'s_'+m[1]:'';m=n.match(/critters[\\/]([a-z0-9]{6})([a-z]{2})\.frm$/);if(m)return Object.values(WHO).includes(m[1])&&ACTS.includes(m[2])?m[1]+m[2]:'';m=n.match(/art[\\/](?:scenery|tiles|items|walls|intrface)[\\/]([a-z0-9]+)\.frm$/);return m&&(LAND.includes(m[1])||CURS.includes(m[1])||Object.values(SKIN).includes(m[1])||Object.values(THING).flat().includes(m[1]))?m[1]:''};
 async function dat(file){const t=new DataView(await file.slice(file.size-8).arrayBuffer()),ts=t.getUint32(0,true);if(t.getUint32(4,true)!==file.size||ts>file.size)throw Error('Это не архив Fallout 2');
  const b=await file.slice(file.size-ts-8,file.size-8).arrayBuffer(),v=new DataView(b),n=v.getUint32(0,true),out=[];let p=4;for(let i=0;i<n;i++){const l=v.getUint32(p,true),name=new TextDecoder('latin1').decode(new Uint8Array(b,p+4,l)).toLowerCase();p+=4+l;out.push({name,z:v.getUint8(p),packed:v.getUint32(p+5,true),off:v.getUint32(p+9,true)});p+=13}return out}
 async function zip(file){const n0=Math.max(0,file.size-66000),t=new DataView(await file.slice(n0).arrayBuffer());let i=t.byteLength-22;while(i>=0&&t.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw Error('Это не архив ZIP');
@@ -23,7 +23,9 @@ const all=async()=>{const k=await tx('readonly',s=>s.getAllKeys()),v=await tx('r
 window.DWOwn={
  count:async()=>{try{return await tx('readonly',s=>s.count())}catch(e){return 0}},
  // what is here: people, villagers, scorpions, land and things, cursors
- async sets(){let k=[];try{k=await tx('readonly',s=>s.getAllKeys())}catch(e){}const h=n=>k.some(x=>x.startsWith(n)&&x.length===8);return[['Heroes','fo_art_critters_h.zip',h('hmlthr')],['Villagers','fo_art_critters_n.zip',h('nmpeas')],['Scorpions','fo_art_critters_m.zip',h('mascrp')],['Land and things','fo_art.zip',k.includes(LAND[0])&&k.includes('mount02')],['Cursors','fo_art.zip',k.includes('stdarrow')]]},
+ async sets(){let k=[];try{k=await tx('readonly',s=>s.getAllKeys())}catch(e){}const h=n=>k.some(x=>x.startsWith(n)&&x.length===8);return[['Heroes','fo_art_critters_h.zip',h('hmlthr')],['Villagers','fo_art_critters_n.zip',h('nmpeas')],['Scorpions','fo_art_critters_m.zip',h('mascrp')],['Land and things','fo_art.zip',k.includes(LAND[0])&&k.includes('mount02')],['Cursors','fo_art.zip',k.includes('stdarrow')],['Sounds','fo_sound.zip',k.includes('s_waa1xxx1')]]},
+ // the hero for the start page as he looks in the player's own files
+ async face(look){try{const b=await tx('readonly',s=>s.get(WHO[look]+'aa'));if(!b)return'';const f=frm(b)[2][0],c=document.createElement('canvas');c.width=60;c.height=78;const g=c.getContext('2d');g.drawImage(f.im(),Math.round(30-f.w/2),76-f.h);return c.toDataURL()}catch(e){return''}},
  clear:()=>tx('readwrite',s=>s.clear()),
  async add(files){let n=0;const bad=[];for(const f of files){try{const L=await(/\.zip$/i.test(f.name)?zip(f):dat(f)),got=[];for(const e of L){const k=need(e.name);if(k)got.push([k,await read(f,e)])}
   if(got.length)await tx('readwrite',s=>{for(const[k,v]of got)s.put(v,k)});else bad.push(f.name);n+=got.length}catch(e){bad.push(f.name)}}return{n,bad}}};
@@ -56,7 +58,7 @@ const curs=()=>{if(window.DWCur)DWCur.from(on&&own.has('stdarrow')?n=>{const f=F
 
 const P=WebGL2RenderingContext.prototype,sub=P.texSubImage2D,seen=[];let early=[],sizes=null,gl0=null;
 const sum=b=>{let k=2166136261;for(let i=0;i<b.length;i+=388)if(b[i+3])for(let j=0;j<4;j++)k=Math.imul(k^b[i+j],16777619)>>>0;return k};
-const ready=(async()=>{try{own=await all();if(own.size)table=await(await fetch('look.json')).json()}catch(e){own=null}sizes=table?new Map(table.map(r=>[r[0]+'x'+r[1]+'x'+r[2],r.slice(3)])):null;if(!table)early=null;return!!table})();
+const ready=(async()=>{try{own=await all();if([...own.keys()].some(k=>!k.startsWith('s_')))table=await(await fetch('look.json')).json()}catch(e){own=null}sizes=table?new Map(table.map(r=>[r[0]+'x'+r[1]+'x'+r[2],r.slice(3)])):null;if(!table)early=null;if(own&&own.has('s_waa1xxx1')&&window.DWSnd)DWSnd.from(n=>own.get('s_'+n));return!!table})();
 let kinds=null;
 P.texSubImage2D=function(...a){sub.apply(this,a);
  if(early===null||a.length<9||!(a[8]instanceof Uint8Array)||a[4]<2||a[5]<2)return;
@@ -72,13 +74,17 @@ function work(){const t=performance.now();while(queue.length&&performance.now()-
 const canvasFocus=()=>document.getElementById('canvas').focus();
 const BTN='padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer';
 function panel(have){const row=document.createElement('div');row.style.cssText='position:fixed;right:10px;top:78px;z-index:8;display:flex;gap:6px';const b=document.createElement('button'),p=document.createElement('button');b.type=p.type='button';b.id='dw-art';p.id='dw-files';b.style.cssText=p.style.cssText=BTN;p.textContent='Files';p.title='Add art files, see what is missing';p.setAttribute('aria-expanded','false');row.append(b,p);
+ if(window.DWSnd&&DWSnd.has){const m=document.createElement('button'),say=()=>m.textContent='Sound: '+(DWSnd.vol?Math.round(DWSnd.vol*100)+'%':'off');let was=DWSnd.vol||.7;m.type='button';m.id='dw-snd';m.title='Ctrl and + or - change the volume';m.style.cssText=BTN;m.onclick=()=>{if(DWSnd.vol){was=DWSnd.vol;DWSnd.vol=0}else DWSnd.vol=was;say();canvasFocus()};say();row.prepend(m);
+  addEventListener('keydown',e=>{if(!e.ctrlKey||!/^[-+=_]$/.test(e.key))return;e.preventDefault();e.stopPropagation();DWSnd.vol=DWSnd.vol+(/[-_]/.test(e.key)?-.1:.1);say()},true)}
  const box=document.createElement('div');box.hidden=true;box.id='dw-box';box.style.cssText='position:fixed;right:10px;top:122px;z-index:8;width:310px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:14px;font:15px/1.4 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.96);border:1px solid #6e543a';
- box.innerHTML='<p style="margin:0 0 8px">Original pictures from your own files. Pick several at once. They stay in this browser.</p><ul style="list-style:none;margin:0 0 10px;padding:0"></ul><input type="file" multiple accept=".dat,.zip,.DAT,.ZIP" aria-label="Art files" style="max-width:100%;color:inherit"><p role="status" style="margin:10px 0 0"></p>';document.body.append(row,box);
+ box.innerHTML='<p style="margin:0 0 8px">Original pictures and sounds from your own files. Pick several at once. They stay in this browser.</p><ul style="list-style:none;margin:0 0 10px;padding:0"></ul><input type="file" multiple accept=".dat,.zip,.DAT,.ZIP" aria-label="Art files" style="max-width:100%;color:inherit"><p role="status" style="margin:10px 0 0"></p>';document.body.append(row,box);
  const ul=box.querySelector('ul'),st=box.querySelector('[role=status]'),list=async()=>{ul.textContent='';for(const[n,f,ok]of await DWOwn.sets()){const l=document.createElement('li');l.textContent=ok?n+': ready':n+': add '+f;l.style.color=ok?'#a9c77f':'#f0b45a';ul.append(l)}};
  p.onclick=()=>{box.hidden=!box.hidden;p.setAttribute('aria-expanded',String(!box.hidden));if(!box.hidden)list();else canvasFocus()};
  box.querySelector('input').onchange=async e=>{st.textContent='Reading...';const r=await DWOwn.add(e.target.files);if(r.n){try{localStorage.setItem('dw.own','1')}catch(x){}st.textContent='Done. Loading the game again...';await list();setTimeout(()=>location.reload(),700)}else st.textContent='Nothing useful in: '+r.bad.join(', ')};
  if(!have){b.textContent='Art: Drywake';b.onclick=()=>p.click()}return b}
 ready.then(ok=>{const b=panel(ok);if(!ok)return;
+ // a set is missing: say so at once, it is easy to overlook
+ DWOwn.sets().then(L=>{if(L.some(x=>!x[2]))document.getElementById('dw-files').click()});
  for(const e of early){e.r=sizes.get(e.w+'x'+e.h+'x'+e.k);if(e.r)seen.push(e)}early=[];try{on=localStorage.getItem('dw.own')!=='0'}catch(e){on=true}
  const say=()=>{b.textContent=on?'Art: original':'Art: Drywake';curs()};b.onclick=()=>{on=!on;try{localStorage.setItem('dw.own',on?'1':'0')}catch(e){}say();queue.length=0;seen.forEach(plan);canvasFocus()};say();seen.forEach(plan)});
 window.DWSeen=seen;

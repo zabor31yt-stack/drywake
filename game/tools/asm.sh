@@ -58,4 +58,4 @@ P
 du -sh $B/web $B/game
 cp /home/claude/port/faces/*.png $B/web/
 
-cd /home/claude/port && python3 lookmap.py | tail -1 && cp look.js look.json cursors.js $B/web/
+cd /home/claude/port && python3 lookmap.py | tail -1 && cp look.js look.json cursors.js sound.js $B/web/

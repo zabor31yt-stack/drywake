@@ -6,4 +6,4 @@ Author's decision, 23 December 2026: everything we draw is checked against the o
 - Walking: 8 frames over 2 hexes, 80 pixels a second. Running: 10 frames over 4 hexes, twice as fast.
 - The foot stays in place inside a frame, the figure moves on with the next frame. See `DrawMan` in `DrywakeClient.fos` and the engine guide `sprite-root-motion.md`.
 - Frame counts: stand 12, walk 8, run 10, raise the gun 4, shoot 5, lower it 3, hit 6, search 9, open 11, fall 11.
-- `docs/frames/orig.json` holds the measured numbers, `ours.json` the sizes of our sheets. The page `docs/frames/index.html` compares both.
+- `library/orig.json` holds the measured numbers, `ours.json` the sizes of our sheets. The page `library/index.html` compares both.

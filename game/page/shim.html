@@ -1,5 +1,6 @@
   <style>#dw-art[hidden],[hidden]{display:none!important}</style>
   <script src="cursors.js"></script>
+  <script src="sound.js"></script>
   <script>
     // the game names the cursor it wants in its log; the page shows it
     (function () {
@@ -7,6 +8,8 @@
       console.log = function (t) {
         var m = typeof t === 'string' && /cur\|(\d+)/.exec(t);
         if (m) { DWCur.set(+m[1]); document.dispatchEvent(new Event('dw-alive')); return; }
+        m = typeof t === 'string' && /snd\|(\w+)\|(\d+)\|(-?\d+)\|(-?\d+)/.exec(t);
+        if (m) { DWSnd.play(m[1], m[2] / 100, m[3] / 100, Math.max(0, +m[4])); return; }
         return log.apply(console, arguments);
       };
     })();

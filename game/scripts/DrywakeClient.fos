@@ -17,7 +17,7 @@ class Fig { int frames; int w; int h; int ox; int oy; int file; bool got; uint s
 Fig[] Figs = {}; int[] FigAt = {};
 // What the mouse does: 0 walks, 1 attacks, 2 looks, talks and searches. The right button goes round
 int Mode = 2; bool AimWin = false;
-int CurSent = -1; bool HelpOn = false; bool NamesOff = false; bool EdgeOff = false; int SoftUntil = 0; int Flash = -1; int FlashAt = 0;
+bool BoxOpen = false; int CurSent = -1; bool HelpOn = false; bool NamesOff = false; bool EdgeOff = false; int SoftUntil = 0; int Flash = -1; int FlashAt = 0;
 bool LootOn = false; ident LootBody; int LootChest = -1; int[] LootN = {0, 0, 0, 0, 0}; int LootAtMs = 0; string LootName = "";
 bool BagOn = false; ident BodyWish; int ChestWish = -1; int[] ToastKind = {}; int[] ToastN = {}; int ToastAt = -9999;
 bool SceneReady = false;
@@ -201,6 +201,9 @@ void AddNote(string t)
 void Note(string text)
 {
     AddNote(text);
+    if (text == "Reloaded.") { Hear("load", 90, 0, 0); }
+    else if (text.startsWith("Out of rivets")) { Hear("empty", 90, 0, 0); }
+    else if (text.startsWith("Beer")) { Hear("beer", 90, 0, 0); }
 }
 
 Critter? Find(ident id)
@@ -209,6 +212,20 @@ Critter? Find(ident id)
         return null;
     }
     return CurMap.GetCritter(id);
+}
+
+// The page plays the sound, if the player has the files: what, how loud, from which side in per cent, after how many ms
+void Hear(string what, int loud, int side, int wait) { Game.Log("snd|" + what + "|" + loud + "|" + side + "|" + wait); }
+
+// The same for something on the map: quieter with distance from the middle of the screen
+void HearAt(string what, float x, float y, int wait)
+{
+    float dx = (x - CamX) * Zoom / float(SW); float dy = (y - CamY) * Zoom / float(SH);
+    float far = math::sqrt(dx * dx + dy * dy);
+    int loud = far < 0.3f ? 100 : int(100.0f - (far - 0.3f) * 90.0f);
+    if (loud < 8) { return; }
+    int side = int(dx * 110.0f);
+    Hear(what, loud, side > 80 ? 80 : (side < -80 ? -80 : side), wait);
 }
 
 [[ClientRemoteCall]]
@@ -240,7 +257,10 @@ void Loot(ident bodyId, int32 chest, int32 rivets, int32 tails, int32 jackets, i
         LootOn = false;
         return;
     }
-    if (!LootOn) { LootAtMs = Now + 450; }
+    if (!LootOn) {
+        LootAtMs = Now + 450;
+        if (chest >= 0) { Hear("open", 90, 0, 300); }
+    }
     LootOn = true;
     LootBody = bodyId; LootChest = chest;
     Critter? b = Find(bodyId);
@@ -256,6 +276,7 @@ void Took(int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
         if (n[i] > 0) { ToastKind.insertLast(i); ToastN.insertLast(n[i]); }
     }
     ToastAt = Now;
+    Hear("take", 90, 0, 0);
 }
 
 int FxDelay = 0;
@@ -282,6 +303,8 @@ void Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
     a.ShotAt = Now - (beast ? 0 : 170 - wait);
     if (hit) { b.HitAt = Now + wait; }
     FxDelay = wait;
+    HearAt(beast ? "sting" + a.Look : "shot", PosX(a), PosY(a), beast ? 60 : wait);
+    if (hit) { HearAt(IsCrab(b.Look) ? "hurt" + b.Look : "hurtman", PosX(b), PosY(b), wait + 90); }
     float ax = PosX(a); float ay = PosY(a); float bx = PosX(b); float by = PosY(b);
     float mid = IsCrab(b.Look) ? (b.Look == 21 ? 34.0f : 16.0f) : 28.0f;
     if (!IsCrab(a.Look)) {
@@ -697,6 +720,7 @@ bool PressButton(ipos pos)
     if (hit >= 0) {
         Btn b = Buttons[hit];
         Flash = b.id;
+        if (b.id != 3) { Hear("button", 70, 0, 0); }
         FlashAt = Now;
         if (b.id == 1) { RunOn = !RunOn; }
         else if (b.id == 2) { AimOn = !AimOn; }
@@ -1107,7 +1131,11 @@ void DrawMan(Critter cr, int alpha)
     int hurt = Now - cr.HitAt; int shot = Now - cr.ShotAt; int stoop = Now - cr.StoopAt;
     int an = 0; int f = 0;
     if (cr.Dead) {
-        if (cr.FallAt == 0) { cr.FallAt = cr.HitAt > Now ? cr.HitAt : Now; }
+        if (cr.FallAt == 0) {
+            cr.FallAt = cr.HitAt > Now ? cr.HitAt : Now;
+            // not for a body that lay here before
+            if (cr.HitAt != 0 && Now - cr.HitAt < 1500) { HearAt(beast ? "die" + look : "dieman", PosX(cr), PosY(cr), cr.FallAt - Now + 150); }
+        }
         int t = Now - cr.FallAt;
         if (t >= 0) {
             an = beast ? 4 : 9;
@@ -1696,8 +1724,8 @@ void DrawCursor(ipos m)
 // All keys on one page
 void DrawHelp()
 {
-    string[] keys = {"Right button, M", "1  2  3", "A", "N", "R", "G", "I", "5", "Home, Space", "Arrows, edges", "Wheel, PgUp, PgDn, Z", "<  >", "Shift", "Alt", "Enter, F4", "F6", "F8", "F11", "Esc"};
-    string[] does = {"next cursor", "arrow, walk, attack", "attack cursor", "aimed shot", "reload", "search what lies near", "bag", "bandage", "back to the hero", "move the map", "zoom", "turn on the spot", "run", "count the steps", "chat", "names", "map at screen edges", "full screen", "close"};
+    string[] keys = {"Right button, M", "1  2  3", "A", "N", "R", "G", "I", "5", "Home, Space", "Arrows, edges", "Wheel, PgUp, PgDn, Z", "<  >", "Shift", "Alt", "Enter, F4", "F6", "F8", "F11", "Ctrl and + or -", "Esc"};
+    string[] does = {"next cursor", "arrow, walk, attack", "attack cursor", "aimed shot", "reload", "search what lies near", "bag", "bandage", "back to the hero", "move the map", "zoom", "turn on the spot", "run", "count the steps", "chat", "names", "map at screen edges", "full screen", "sound volume", "close"};
     int row = int(25 * U); int w = int(470 * U); int h = row * (keys.length() + 2) + int(8 * U);
     if (w > SW - int(20 * U)) { w = SW - int(20 * U); }
     int x = (SW - w) / 2; int y = (SH - h) / 2;
@@ -1769,6 +1797,8 @@ void OnRenderIface()
             if (!PressButton(ClickAt)) { Act(ClickAt, false); }
         }
     }
+    if (BoxOpen && !LootOn) { Hear("close", 80, 0, 0); }
+    BoxOpen = LootOn && LootChest >= 0;
     MoveCamera();
     Rect(0, 0, SW, SH, ucolor(93, 80, 64, 255));
     DrawTown();
