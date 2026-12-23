@@ -9,6 +9,7 @@ An original online isometric RPG set in a scrap town on a dry seabed. Hex moveme
 - `engine-trial/server/`: installer and page server used on the test machine. Built files are not stored here.
 
 ## Rules
+Working rules for assistants: `AGENTS.md`. Current review task: `REVIEW.md`.
 - The world, characters, art, names, maps and texts are our own. Nothing from Fallout goes into this repository.
 - The interface is English first.
 - FOnline Engine and FOnline: The Life After code is MIT licensed. Keep the license text with any code taken from it.
