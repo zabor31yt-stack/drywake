@@ -10,9 +10,14 @@ int[] ObA = {}; bool[] ObVis = {}; bool[] ObHide = {};
 int[] StO = {}; int[] StK = {}; int[] StX0 = {}; int[] StX1 = {}; int[] StU0 = {}; int[] StU1 = {};
 int[] Houses = {}; int[] Fires = {};
 uint[] Ground = {}; uint[] Pics = {}; int[] ObPic = {}; uint[] Icons = {};
-// Figures: 13 frames in a row on a sheet, 6 rows for the directions, drawn at one and a half of the map scale
-class Fig { int look; int frames; int w; int h; int ox; int oy; uint[] sheets = {}; }
-Fig[] Figs = {};
+// Figures: a sheet for each movement, frames in a row, 6 rows for the directions, drawn at one and a half of the map scale.
+// Movements of people: 0 stands, 1 walks, 2 runs, 3 raises the gun, 4 shoots, 5 lowers it, 6 is hit, 7 kneels, 8 opens, 9 falls.
+// Movements of a scorpion: 0 stands, 1 walks, 2 stings, 3 is hit, 4 dies. Frame counts are the same as in the original
+class Fig { int frames; int w; int h; int ox; int oy; int file; bool got; uint spr; }
+Fig[] Figs = {}; int[] FigAt = {};
+// What the mouse does: 0 walks, 1 attacks, 2 looks, talks and searches. The right button goes round
+int Mode = 0; bool AimWin = false;
+bool LootOn = false; ident LootBody; int LootChest = -1; int[] LootN = {0, 0, 0, 0, 0}; int LootAtMs = 0; string LootName = "";
 bool BagOn = false; ident BodyWish; int ChestWish = -1; int[] ToastKind = {}; int[] ToastN = {}; int ToastAt = -9999;
 bool SceneReady = false;
 
@@ -150,10 +155,12 @@ void LoadScene()
         for (int x = 0; x < 8; x++) { Ground.insertLast(Game.LoadSprite("Town/g" + x + "_" + y + ".png")); }
     }
     int[] f = Numbers("Town/figs.json");
-    for (int q = 0; q + 6 < f.length(); q += 7) {
+    for (int i = 0; i < 220; i++) { FigAt.insertLast(-1); }
+    for (int q = 0; q + 7 < f.length(); q += 8) {
         Fig g = Fig();
-        g.look = f[q]; g.frames = f[q + 1]; g.w = f[q + 2]; g.h = f[q + 3]; g.ox = f[q + 4]; g.oy = f[q + 5];
-        for (int k = 0; k * 13 < g.frames; k++) { g.sheets.insertLast(Game.LoadSprite("Town/f" + f[q + 6] + "_" + k + ".png")); }
+        g.frames = f[q + 2]; g.w = f[q + 3]; g.h = f[q + 4]; g.ox = f[q + 5]; g.oy = f[q + 6];
+        g.file = f[q + 7]; g.got = false; g.spr = 0;
+        FigAt[f[q] * 10 + f[q + 1]] = Figs.length();
         Figs.insertLast(g);
     }
     for (int i = 0; i < 5; i++) { Icons.insertLast(Game.LoadSprite("Town/i" + i + ".png")); }
@@ -172,7 +179,7 @@ void OnConnected()
 void OnMapLoaded()
 {
     Game.Log("drywake_client_map_loaded");
-    AddNote(TouchMode ? "Stick walks. Tap an enemy to aim, again to shoot. Drag to look." : "Click to walk, double click or Shift to run. Click an enemy to shoot, right click for aimed shots. Click a body to search it.");
+    AddNote(TouchMode ? "Stick walks. Tap an enemy to aim, again to shoot. Drag to look." : "Right button changes the cursor: walk, attack, use. Keys 1, 2, 3 do the same.");
 }
 
 void AddNote(string t)
@@ -215,10 +222,28 @@ void Say(ident who, string text)
 }
 
 [[ClientRemoteCall]]
-void Stoop(ident who)
+void Stoop(ident who, bool chest)
 {
     Critter? cr = Find(who);
-    if (cr != null) { cr.StoopAt = Now; }
+    if (cr != null) { cr.StoopAt = Now; cr.StoopBox = chest; }
+}
+
+// What is inside a body or a chest. The window opens when the hand reaches it
+[[ClientRemoteCall]]
+void Loot(ident bodyId, int32 chest, int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
+{
+    LootN[0] = rivets; LootN[1] = tails; LootN[2] = jackets; LootN[3] = beers; LootN[4] = rags;
+    int all = rivets + tails + jackets + beers + rags;
+    if (all == 0) {
+        if (!LootOn) { AddNote("Nothing inside."); }
+        LootOn = false;
+        return;
+    }
+    if (!LootOn) { LootAtMs = Now + 450; }
+    LootOn = true;
+    LootBody = bodyId; LootChest = chest;
+    Critter? b = Find(bodyId);
+    LootName = chest >= 0 && chest < ChestName.length() ? ChestName[chest] : (b != null ? b.Nick : "");
 }
 
 [[ClientRemoteCall]]
@@ -232,10 +257,12 @@ void Took(int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
     ToastAt = Now;
 }
 
+int FxDelay = 0;
+
 void AddFx(int kind, float x, float y, float x2, float y2, int life, string text, ucolor col)
 {
     Fx f = Fx();
-    f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.born = Now; f.life = life; f.text = text; f.col = col;
+    f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.born = Now + FxDelay; f.life = life; f.text = text; f.col = col;
     Effects.insertLast(f);
 }
 
@@ -247,10 +274,15 @@ void Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
     if (a == null || b == null) {
         return;
     }
-    a.AimUntil = Now + 700;
-    if (hit) { b.HitAt = Now; }
+    // the gun comes up first; a second shot in a row fires at once. A sting lands in the middle of its swing
+    bool beast = IsCrab(a.Look);
+    int wait = beast ? 300 : 170;
+    if (!beast && a.ShotAt > 0 && Now - a.ShotAt < 1500) { wait = 10; }
+    a.ShotAt = Now - (beast ? 0 : 170 - wait);
+    if (hit) { b.HitAt = Now + wait; }
+    FxDelay = wait;
     float ax = PosX(a); float ay = PosY(a); float bx = PosX(b); float by = PosY(b);
-    float mid = IsCrab(b.Look) ? 12.0f : 28.0f;
+    float mid = IsCrab(b.Look) ? (b.Look == 21 ? 34.0f : 16.0f) : 28.0f;
     if (!IsCrab(a.Look)) {
         float dx = bx - ax; float dy = by - ay;
         float len = math::sqrt(dx * dx + dy * dy) + 0.01f;
@@ -265,12 +297,13 @@ void Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
             AddFx(2, bx, by - mid - 44, 0, 0, 1100, names[part] + "hit", ucolor(255, 170, 90, 255));
         }
         if (HasChosen && b == Chosen) {
-            MyHurt = Now;
+            MyHurt = Now + wait;
         }
     }
     else {
         AddFx(2, bx, by - mid - 26, 0, 0, 900, "Miss", ucolor(201, 189, 165, 255));
     }
+    FxDelay = 0;
 }
 
 float PosX(Critter cr)
@@ -367,8 +400,8 @@ Critter? ActorAt(ipos pos, float fat)
         float x = PosX(cr); float y = PosY(cr);
         bool crab = IsCrab(cr.Look);
         bool big = cr.Look == 21;
-        float w = (crab ? (big ? 38.0f : 20.0f) : 13.0f) + fat;
-        if (math::abs(wx - x) > w || wy < y - (crab ? (big ? 48.0f : 26.0f) : 60.0f) - fat || wy > y + 8.0f + fat || y < bestY) {
+        float w = (crab ? (big ? 52.0f : 26.0f) : 13.0f) + fat;
+        if (math::abs(wx - x) > w || wy < y - (crab ? (big ? 76.0f : 40.0f) : 60.0f) - fat || wy > y + 8.0f + fat || y < bestY) {
             continue;
         }
         int h = HouseAt(x, y);
@@ -386,7 +419,7 @@ int PartAt(Critter cr, ipos pos)
     float dx = math::abs((float(pos.x) - float(SW) * 0.5f) / Zoom + CamX - PosX(cr));
     float up = PosY(cr) - ((float(pos.y) - float(SH) * 0.5f) / Zoom + CamY);
     if (IsCrab(cr.Look)) {
-        float k = cr.Look == 21 ? 1.0f : 0.54f;
+        float k = cr.Look == 21 ? 1.65f : 0.81f;
         return up > 30 * k ? 1 : (dx > 26 * k ? 2 : (up < 7 * k ? 3 : 0));
     }
     if (up > 44) { return dx < 3 && up > 47 && up < 52 ? 4 : 1; }
@@ -433,7 +466,7 @@ void Fire(Critter foe, int part)
         return;
     }
     WaitFoe = ident();
-    NextShot = Now + 350;
+    NextShot = Now + 600;
     CurPlayer.ServerCall.Attack(foe.Id, part);
 }
 
@@ -471,8 +504,9 @@ int Look(Trail t, mpos hex)
 
 void Dots(Trail t, float r, ucolor col)
 {
+    // a way straight up or down zigzags between two columns of hexes: dots half way between them make a straight line
     for (int i = 0; i + 1 < t.way.length(); i++) {
-        float x = float(ToSX(float(HexPixX(t.way[i])))); float y = float(ToSY(float(HexPixY(t.way[i]))));
+        float x = float(ToSX(float(HexPixX(t.way[i]) + HexPixX(t.way[i + 1])) * 0.5f)); float y = float(ToSY(float(HexPixY(t.way[i]) + HexPixY(t.way[i + 1])) * 0.5f));
         if (x < 0 || y < 0 || x > float(SW) || y > float(SH)) { continue; }
         Quad(x - r, y, x + r, y, r * 1.3f, col);
     }
@@ -489,12 +523,90 @@ void WalkTo(mpos hex, bool run)
     Chosen.MoveToHex(hex, ipos(0, 0), r ? RunSpeed : WalkSpeed);
 }
 
+string Health(Critter cr)
+{
+    int k = cr.Hp * 100 / (cr.MaxHp > 0 ? cr.MaxHp : 1);
+    return k > 95 ? "unhurt" : (k > 60 ? "scratched" : (k > 30 ? "wounded" : "almost dead"));
+}
+
+void SetMode(int m)
+{
+    Mode = m;
+    AimWin = false;
+}
+
+// The mouse, one job for each cursor, as in The Life After
+void Click(ipos pos)
+{
+    bool twice = Now - LastClick < 500;
+    LastClick = Now;
+    if (AimWin || LootOn) {
+        // a click past the window closes it
+        AimWin = false;
+        LootOn = false;
+        return;
+    }
+    TalkWish = ident();
+    WaitFoe = ident();
+    BodyWish = ident();
+    ChestWish = -1;
+    bool run = (twice || RunOn || ShiftOn) && !Chosen.Winded;
+    if (Mode == 0) {
+        mpos hex;
+        if (HexAt(pos, hex) && Look(Hover, hex) > 0) { WalkTo(hex, twice); }
+        return;
+    }
+    Critter? who = ActorAt(pos, 1.0f);
+    if (Mode == 1) {
+        if (who == null || who.ProtoId != FoePid) { return; }
+        Mark = who.Id;
+        if (AimOn) { AimWin = true; }
+        else { Fire(who, 0); }
+        return;
+    }
+    if (who != null) {
+        if (who.ProtoId == FoePid) {
+            AddNote(who.Nick + ": " + Health(who) + ".");
+            return;
+        }
+        if (Game.GetDistance(Chosen.Hex, who.Hex) <= 3) { CurPlayer.ServerCall.TalkTo(who.Id); }
+        else {
+            TalkWish = who.Id;
+            Chosen.MoveToHex(who.Hex, 2, ipos(0, 0), run ? RunSpeed : WalkSpeed);
+        }
+        return;
+    }
+    ident body; int chest = -1;
+    if (LootAt(pos, 0, body, chest)) {
+        GoSearch(body, chest, run);
+        return;
+    }
+    AddNote("Nothing here to use. Right button: walk.");
+}
+
+void GoSearch(ident body, int chest, bool run)
+{
+    BodyWish = body;
+    ChestWish = chest;
+    mpos at = Chosen.Hex;
+    if (chest >= 0) { at = mpos(ChestX[chest], ChestY[chest]); }
+    else {
+        Critter? b = Find(body);
+        if (b != null) { at = b.Hex; }
+    }
+    if (Game.GetDistance(Chosen.Hex, at) > 1) { Chosen.MoveToHex(at, 1, ipos(0, 0), run ? RunSpeed : WalkSpeed); }
+}
+
 void Act(ipos pos, bool fromTouch)
 {
     if (!HasCurMap || !HasChosen || Chosen.Dead) {
         return;
     }
     Typing = false;
+    if (!fromTouch) {
+        Click(pos);
+        return;
+    }
     bool twice = Now - LastClick < 320;
     LastClick = Now;
     TalkWish = ident();
@@ -509,9 +621,8 @@ void Act(ipos pos, bool fromTouch)
                 return;
             }
             Mark = who.Id;
-            if (!fromTouch || !AimOn) {
-                Fire(who, AimOn ? PartAt(who, pos) : 0);
-            }
+            if (AimOn) { AimWin = true; }
+            else { Fire(who, 0); }
             return;
         }
         if (Game.GetDistance(Chosen.Hex, who.Hex) <= 3) {
@@ -527,19 +638,8 @@ void Act(ipos pos, bool fromTouch)
     BodyWish = ident();
     ChestWish = -1;
     ident body; int chest = -1;
-    if (LootAt(pos, fromTouch ? 8.0f : 0.0f, body, chest)) {
-        BodyWish = body;
-        ChestWish = chest;
-        mpos at = Chosen.Hex;
-        if (chest >= 0) { at = mpos(ChestX[chest], ChestY[chest]); }
-        else {
-            Critter? b = Find(body);
-            if (b != null) { at = b.Hex; }
-        }
-        if (Game.GetDistance(Chosen.Hex, at) > 1) {
-            bool r = (twice || RunOn || ShiftOn) && !Chosen.Winded;
-            Chosen.MoveToHex(at, 1, ipos(0, 0), r ? RunSpeed : WalkSpeed);
-        }
+    if (LootAt(pos, 8.0f, body, chest)) {
+        GoSearch(body, chest, (twice || RunOn || ShiftOn) && !Chosen.Winded);
         return;
     }
     mpos hex;
@@ -562,7 +662,12 @@ bool PressButton(ipos pos)
         else if (b.id == 5) { BagOn = !BagOn; }
         else if (b.id == 6) { CurPlayer.ServerCall.Use(0); }
         else if (b.id == 7) { CurPlayer.ServerCall.Use(1); }
+        else if (b.id >= 20 && b.id < 23) { SetMode(b.id - 20); }
+        else if (b.id >= 30 && b.id < 35) { CurPlayer.ServerCall.Take(LootBody, LootChest, b.id - 30); }
+        else if (b.id == 35) { CurPlayer.ServerCall.Take(LootBody, LootChest, -1); LootOn = false; }
+        else if (b.id == 36) { LootOn = false; AimWin = false; }
         else if (b.id >= 10) {
+            AimWin = false;
             Critter? foe = Find(Mark);
             if (foe != null && !foe.Dead) { Fire(foe, b.id - 10); }
         }
@@ -579,7 +684,11 @@ void OnMouseDown(MouseButton button)
         return;
     }
     if (button == MouseButton::Right) {
-        AimOn = !AimOn;
+        if (AimWin || LootOn) {
+            AimWin = false;
+            LootOn = false;
+        }
+        else { SetMode(Mode == 0 ? 1 : (Mode == 1 ? 2 : 0)); }
         return;
     }
     if (button == MouseButton::WheelUp || button == MouseButton::WheelDown) {
@@ -587,6 +696,8 @@ void OnMouseDown(MouseButton button)
         return;
     }
     if (button == MouseButton::Left) {
+        // buttons answer at once: the first click also opens full screen and everything moves
+        if (!Settings.Drywake.Touch && PressButton(Game.MousePos)) { return; }
         // wait one frame: the very first touch sends its click before the touch itself
         ClickWait = true;
         ClickAt = Game.MousePos;
@@ -729,7 +840,13 @@ void OnKeyDown(KeyCode key, string text)
     else if (key == KeyCode::Lmenu || key == KeyCode::Rmenu) { AltOn = true; }
     else if (key == KeyCode::Home || key == KeyCode::Space) { ToHero(); }
     else if (key == KeyCode::R) { CurPlayer.ServerCall.Reload(); }
-    else if (key == KeyCode::Q) { AimOn = !AimOn; }
+    else if (key == KeyCode::Q || key == KeyCode::N) { AimOn = !AimOn; }
+    else if (key == KeyCode::C1) { SetMode(0); }
+    else if (key == KeyCode::C2) { SetMode(1); }
+    else if (key == KeyCode::C3) { SetMode(2); }
+    else if (key == KeyCode::M) { SetMode((Mode + 1) % 3); }
+    else if (key == KeyCode::T && LootOn) { CurPlayer.ServerCall.Take(LootBody, LootChest, -1); LootOn = false; }
+    else if (key == KeyCode::Escape) { AimWin = false; LootOn = false; }
     else if (key == KeyCode::I) { BagOn = !BagOn; }
     else if (key == KeyCode::F9 && HasCurMap && HasChosen) {
         // test aid: where everybody is on the screen
@@ -907,8 +1024,17 @@ void DrawEdgeArrow()
 
 // ---------------------------------------------------------------- drawing
 
-// Frames of a person: 0 stands, 1-8 walks, 9-16 runs, 17-19 shoots, 20-22 is hit, 23-27 strikes, 28-32 kneels, 33-38 falls.
-// Frames of a scorpion: 0 stands, 1-8 walks, 9-12 stings, 13-14 is hit, 15-18 dies
+// A sheet is read when somebody first moves that way: phones keep only what is on the screen
+void Need(Fig g)
+{
+    if (!g.got) {
+        g.got = true;
+        g.spr = Game.LoadSprite("Town/f" + g.file + ".png");
+    }
+}
+
+// The leg keeps to the ground inside a frame and the figure moves on together with the next one, as in the original:
+// people walk 64 pixels in 8 frames and run 128 in 10, a great scorpion makes 44 in 8, a small one 22
 void DrawMan(Critter cr, int alpha)
 {
     int look = cr.Look;
@@ -920,37 +1046,77 @@ void DrawMan(Critter cr, int alpha)
     cr.AnimX = xi;
     cr.AnimY = yi;
     MovingContext? path = cr.GetMovingContext();
-    bool moving = path != null;
     if (path != null) { cr.AnimRun = path.GetSpeed(); }
-    if (step > 0.02f) { cr.AnimMove = Now; }
-    bool walk = moving || Now - cr.AnimMove < 120;
-    bool run = walk && cr.AnimRun > 110;
+    if (step > 0.02f) {
+        cr.AnimMove = Now;
+        // turns are smoothed a little, otherwise zigzag ways shake the figure
+        float vx = float(cr.AnimVX) * 0.8f + dx / step * 200.0f; float vy = float(cr.AnimVY) * 0.8f + dy / step * 200.0f;
+        cr.AnimVX = int(vx); cr.AnimVY = int(vy);
+    }
     bool beast = IsCrab(look);
-    int hurt = Now - cr.HitAt; int aim = cr.AimUntil - Now;
-    int f = 0;
+    bool walk = path != null || Now - cr.AnimMove < 90;
+    bool run = walk && !beast && cr.AnimRun > 110;
+    int hurt = Now - cr.HitAt; int shot = Now - cr.ShotAt; int stoop = Now - cr.StoopAt;
+    int an = 0; int f = 0;
     if (cr.Dead) {
-        if (cr.FallAt == 0) { cr.FallAt = Now; }
-        int t = (Now - cr.FallAt) / 90;
-        f = beast ? 15 + (t > 3 ? 3 : t) : 33 + (t > 5 ? 5 : t);
+        if (cr.FallAt == 0) { cr.FallAt = cr.HitAt > Now ? cr.HitAt : Now; }
+        int t = Now - cr.FallAt;
+        if (t >= 0) {
+            an = beast ? 4 : 9;
+            f = t / 95;
+            if (f > (beast ? 7 : 10)) { f = beast ? 7 : 10; }
+        }
     }
     else {
         cr.FallAt = 0;
-        // the legs keep to the ground: one full cycle of frames covers one full pair of steps
-        float cycle = beast ? (look == 21 ? 34.0f : 19.0f) : (run ? 104.0f : 57.0f);
-        cr.AnimPhase = (cr.AnimPhase + int(step / cycle * 8000.0f)) % 8000;
-        if (cr.StoopAt > 0 && Now - cr.StoopAt < 900) { f = 28 + (Now - cr.StoopAt) / 180; }
-        else if (walk) { f = (run && !beast ? 9 : 1) + cr.AnimPhase / 1000; }
-        else if (aim > 0) { f = beast ? 9 + (700 - aim > 399 ? 3 : (700 - aim) / 100) : (aim > 620 ? 17 : (aim > 500 ? 19 : 18)); }
-        else if (cr.HitAt > 0 && hurt < 270) { f = beast ? 13 + hurt / 140 : 20 + hurt / 90; }
+        if (cr.StoopAt > 0 && stoop < (cr.StoopBox ? 990 : 900)) {
+            an = cr.StoopBox ? 8 : 7;
+            f = stoop / (cr.StoopBox ? 90 : 100);
+        }
+        else if (walk) {
+            an = run ? 2 : 1;
+            int n = run ? 10 : 8;
+            float cycle = beast ? (look == 21 ? 44.0f : 22.0f) : (run ? 128.0f : 64.0f);
+            float seg = cycle / float(n);
+            float way = float(cr.AnimPhase) * 0.01f + step;
+            while (way >= cycle) { way -= cycle; }
+            cr.AnimPhase = int(way * 100.0f);
+            int q = int(way / seg + 0.5f);
+            f = q % n;
+            float off = float(q) * seg - way;
+            x += off * float(cr.AnimVX) * 0.001f;
+            y += off * float(cr.AnimVY) * 0.0004337f;
+            if (!beast) { cr.ShotAt = -9999; }
+            cr.FidgetAt = 0;
+        }
+        else {
+            cr.AnimPhase = 0; cr.AnimVX = 0; cr.AnimVY = 0;
+            if (cr.ShotAt != 0 && beast && shot < 730) { an = 2; f = shot / 67; }
+            else if (cr.ShotAt != 0 && !beast && shot < 1700) {
+                if (shot < 160) { an = 3; f = shot < 0 ? 0 : shot / 40; }
+                else if (shot < 660) { an = 4; f = (shot - 160) / 100; }
+                else if (shot < 1400) { an = 4; f = 4; }
+                else { an = 5; f = (shot - 1400) / 100; }
+            }
+            else if (cr.HitAt != 0 && hurt >= 0 && hurt < 480) { an = beast ? 3 : 6; f = hurt / 80; }
+            else {
+                // now and then somebody shifts and looks around
+                if (cr.FidgetAt == 0) { cr.FidgetAt = Now + Game.Random(6000, 30000); }
+                int t = (Now - cr.FidgetAt) / 125;
+                if (t >= 0) {
+                    f = t;
+                    if (t >= (beast ? 11 : 12)) { f = 0; cr.FidgetAt = Now + Game.Random(12000, 40000); }
+                }
+            }
+        }
     }
-    for (int i = 0; i < Figs.length(); i++) {
-        Fig g = Figs[i];
-        if (g.look != look) { continue; }
-        if (f >= g.frames) { f = 0; }
-        int n = g.frames < 13 ? g.frames : (f / 13 == g.sheets.length() - 1 ? g.frames - f / 13 * 13 : 13);
-        Cell(g.sheets[f / 13], f % 13, n, cr.Dir.hex.value, x, y, g.w, g.h, g.ox, g.oy, 0.66667f, ucolor(128, 128, 128, alpha));
-        return;
-    }
+    int at = look * 10 + an;
+    if (look < 0 || look > 21 || FigAt[look * 10] < 0) { return; }
+    if (FigAt[at] < 0) { at = look * 10; f = 0; }
+    Fig g = Figs[FigAt[at]];
+    Need(g);
+    if (f < 0 || f >= g.frames) { f = 0; }
+    Cell(g.spr, f, g.frames, cr.Dir.hex.value, x, y, g.w, g.h, g.ox, g.oy, 0.66667f, ucolor(128, 128, 128, alpha));
 }
 
 void Cell(uint spr, int col, int cols, int row, float x, float y, int w, int h, int ox, int oy, float k, ucolor tint)
@@ -1048,7 +1214,7 @@ void DrawMarks(int k)
     }
     mpos hex;
     ipos m = Game.MousePos;
-    if (TouchMode || PanX != 0 || PanY != 0 || OverButton(m) || ActorAt(m, 1.0f) != null || !HexAt(m, hex) || hex == Chosen.Hex) {
+    if (TouchMode || Mode != 0 || AimWin || LootOn || PanX != 0 || PanY != 0 || OverButton(m) || !HexAt(m, hex) || hex == Chosen.Hex) {
         return;
     }
     bool ok = Look(Hover, hex) > 0;
@@ -1102,7 +1268,14 @@ void DrawTown()
     if (HaveDest && Chosen.GetMovingContext() == null && Now - LastClick > 400) { HaveDest = false; }
     DrawMarks(255);
     Critter? mark = Find(Mark);
-    if (mark != null && !mark.Dead) { HexLine(PosX(mark), PosY(mark), 1.15f, 2.2f * U, ucolor(216, 72, 43, 255)); }
+    if (Mode == 1 && !TouchMode) {
+        // attack: every living enemy stands on a red hex
+        Critter[] foes = CurMap.GetCritters(FoePid, CritterFindType::Any);
+        for (int i = 0; i < foes.length(); i++) {
+            if (!foes[i].Dead) { HexLine(PosX(foes[i]), PosY(foes[i]), 1.15f, 2.0f * U, ucolor(216, 72, 43, 220)); }
+        }
+    }
+    else if (mark != null && !mark.Dead) { HexLine(PosX(mark), PosY(mark), 1.15f, 2.2f * U, ucolor(216, 72, 43, 255)); }
     // people sorted by depth, merged with the pre-sorted scenery
     Critter[] all = CurMap.GetCritters(CritterFindType::Any);
     int[] order = {}; int[] keys = {};
@@ -1156,13 +1329,13 @@ void DrawTown()
     DrawMarks(90);
 
     // names, bars, speech
-    Critter? hover = TouchMode ? mark : ActorAt(Game.MousePos, 1.0f);
+    Critter? hover = TouchMode ? mark : (Mode == 0 ? null : ActorAt(Game.MousePos, 1.0f));
     for (int i = 0; i < people; i++) {
         if (order[i] < 0) { continue; }
         Critter cr = all[order[i]];
         if (cr.Dead) { continue; }
         bool crab = IsCrab(cr.Look);
-        int x = ToSX(PosX(cr)); int y = ToSY(PosY(cr) - (crab ? (cr.Look == 21 ? 56.0f : 34.0f) : 70.0f));
+        int x = ToSX(PosX(cr)); int y = ToSY(PosY(cr) - (crab ? (cr.Look == 21 ? 86.0f : 48.0f) : 70.0f));
         bool on = hover != null && hover == cr;
         if (cr.ProtoId == PlayerPid) { Centered(cr.Nick, x, y, FontType::Small, cr == Chosen ? ucolor(240, 201, 138, 255) : ucolor(159, 208, 200, 255)); }
         else if (cr.ProtoId == FolkPid) {
@@ -1175,8 +1348,7 @@ void DrawTown()
                 Rect(x - bw / 2, y + int(9 * U) + 1, bw * cr.Hp / cr.MaxHp, bh, Rust);
             }
             if (on || cr.Id == Mark) {
-                int part = AimOn && !TouchMode ? PartAt(cr, Game.MousePos) : 0;
-                Centered(cr.Nick + "  " + (AimOn && !TouchMode ? PartName(cr, part) + "  " : "") + AimText(cr, part), x, y - int(6 * U), FontType::Big, ucolor(255, 170, 130, 255));
+                Centered(cr.Nick + (TouchMode ? "  " + AimText(cr, 0) : ""), x, y - int(6 * U), FontType::Big, ucolor(255, 170, 130, 255));
             }
         }
         if (cr.SayUntil > Now) { Centered(cr.SayText, x, y - int(24 * U), FontType::Big, ucolor(255, 246, 224, 255)); }
@@ -1189,16 +1361,10 @@ void DrawTown()
         float a = 0.5f + 0.5f * math::sin(float(Now) * 0.005f);
         HexLine(PosX(down[i]), PosY(down[i]), 1.0f, 1.8f * U, ucolor(240, 180, 90, 90 + int(a * 130)));
     }
-    ident body; int chest = -1;
-    if (!TouchMode && hover == null && EdgeX == 0 && EdgeY == 0 && !OverButton(Game.MousePos) && LootAt(Game.MousePos, 0, body, chest)) {
-        Critter? b = Find(body);
-        string what = chest >= 0 ? ChestName[chest] : (b != null ? b.Nick : "");
-        Centered("Search: " + what, Game.MousePos.x, Game.MousePos.y - int(22 * U), FontType::Big, Amber);
-    }
-
     for (int i = Effects.length() - 1; i >= 0; i--) {
         Fx f = Effects[i];
         int age = Now - f.born;
+        if (age < 0) { continue; }
         if (age >= f.life) {
             Effects.removeAt(i);
             continue;
@@ -1251,6 +1417,77 @@ void DrawBag(int bottom)
     }
 }
 
+// Two windows share one place: parts of the body to aim at, and what is inside a body or a chest
+int WinW() { return int(math::abs(float(SW - int(20 * U))) < 520 * U ? float(SW - int(20 * U)) : 520 * U); }
+int WinX() { return (SW - WinW()) / 2; }
+int WinH() { return int((LootOn ? 232 : 300) * U); }
+int WinY() { return (SH - WinH()) / 2 - int(20 * U); }
+
+void WindowButtons()
+{
+    int x = WinX(); int y = WinY(); int w = WinW(); int h = WinH(); int g = int(10 * U);
+    if (LootOn) {
+        if (Now < LootAtMs) { return; }
+        int s = (w - g * 6) / 5;
+        int at = 0;
+        for (int i = 0; i < 5; i++) {
+            if (LootN[i] <= 0) { continue; }
+            AddBtn(30 + i, x + g + at * (s + g), y + int(44 * U), s, int(118 * U), "", false);
+            at++;
+        }
+        AddBtn(35, x + g, y + h - int(54 * U), (w - g * 3) / 2, int(44 * U), TouchMode ? "TAKE ALL" : "T  TAKE ALL", false);
+        AddBtn(36, x + g * 2 + (w - g * 3) / 2, y + h - int(54 * U), (w - g * 3) / 2, int(44 * U), "CLOSE", false);
+        return;
+    }
+    Critter? foe = Find(Mark);
+    if (foe == null || foe.Dead) {
+        AimWin = false;
+        return;
+    }
+    int[] parts = {4, 1, 2, 0, 3};
+    int bw = int(190 * U); int bh = int(40 * U);
+    for (int i = 0; i < 5; i++) {
+        AddBtn(10 + parts[i], x + w - g - bw, y + int(44 * U) + i * (bh + int(8 * U)), bw, bh, PartName(foe, parts[i]) + "   " + AimText(foe, parts[i]), false);
+    }
+}
+
+void DrawWindow()
+{
+    if (LootOn) {
+        mpos at = Chosen.Hex;
+        if (LootChest >= 0) { at = mpos(ChestX[LootChest], ChestY[LootChest]); }
+        else {
+            Critter? b = Find(LootBody);
+            if (b != null) { at = b.Hex; }
+        }
+        if (Chosen.Dead || Game.GetDistance(Chosen.Hex, at) > 2) {
+            LootOn = false;
+            return;
+        }
+    }
+    if (!AimWin && (!LootOn || Now < LootAtMs)) { return; }
+    int x = WinX(); int y = WinY(); int w = WinW(); int h = WinH(); int g = int(10 * U);
+    Box(x, y, w, h, ucolor(24, 19, 15, 240), Amber);
+    if (LootOn) {
+        Text(LootName, x + g, y + int(8 * U), w - g * 2, int(28 * U), FontType::Big, Amber, FontFlag::CenterX | FontFlag::CenterY);
+        return;
+    }
+    Critter? foe = Find(Mark);
+    if (foe == null) { return; }
+    Text("Where to aim: " + foe.Nick, x + g, y + int(8 * U), w - g * 2, int(28 * U), FontType::Big, Amber, FontFlag::CenterX | FontFlag::CenterY);
+    // the enemy, large, facing us
+    if (FigAt[foe.Look * 10] < 0) { return; }
+    Fig f = Figs[FigAt[foe.Look * 10]];
+    Need(f);
+    int room = w - int(190 * U) - g * 3; int tall = h - int(56 * U);
+    float k = float(tall) / float(f.h); float k2 = float(room) / float(f.w);
+    if (k2 < k) { k = k2; }
+    int pw = int(float(f.w) * k); int ph = int(float(f.h) * k);
+    float row = 2.0f / 6.0f;
+    Rect(x + g, y + int(44 * U), room, tall, ucolor(150, 128, 96, 255));
+    Game.DrawSpriteRegion(f.spr, fpos(0, row + 0.0005f), fpos(1.0f / float(f.frames), row + 1.0f / 6.0f - 0.0005f), ipos(x + g + (room - pw) / 2, y + int(44 * U) + (tall - ph) / 2), isize(pw, ph), ucolor(128, 128, 128, 255));
+}
+
 void DrawToast()
 {
     int age = Now - ToastAt;
@@ -1286,7 +1523,7 @@ void DrawPanel()
         f = f < 0 ? 0 : (f > 100 ? 100 : f);
         if (f > 0) { Rect(tx + i * cell, p + int(58 * U), (cell - int(3 * U)) * f / 100, int(8 * U), f == 100 ? ucolor(126, 184, 92, 255) : ucolor(150, 140, 70, 255)); }
     }
-    Text("Rivet pistol   " + Chosen.Mag + " / " + Chosen.Rivets, tx, p + int(74 * U), bw, int(22 * U), FontType::Small, Amber, FontFlag::None);
+    Text((AimOn ? "Aimed shot   " : "Rivet pistol   ") + Chosen.Mag + " / " + Chosen.Rivets, tx, p + int(74 * U), bw, int(22 * U), FontType::Small, Amber, FontFlag::None);
 
     int online = CurMap.GetCritters(PlayerPid, CritterFindType::Any).length();
     Text("DRYWAKE", SW - int(180 * U) - p, p, int(180 * U), int(32 * U), FontType::Title, Amber, FontFlag::AlignRight | FontFlag::Bordered);
@@ -1306,25 +1543,27 @@ void DrawPanel()
     AddBtn(3, x, y, bs, bh, "LOAD", false);
     AddBtn(2, x - bs - gap, y, bs, bh, "AIM", AimOn);
     AddBtn(1, x - (bs + gap) * 2, y, bs, bh, "RUN", RunOn);
-    AddBtn(4, x - (bs + gap) * 3, y, bs, bh, "HERO", false);
+    AddBtn(4, x - (bs + gap) * 3, y, bs, bh, "CENTER", false);
     AddBtn(5, x - (bs + gap) * 4, y, bs, bh, "BAG", BagOn);
     if (BagOn) { BagButtons(y - gap); }
 
-    Critter? foe = Find(Mark);
-    if (TouchMode && AimOn && foe != null && !foe.Dead) {
-        int[] parts = {4, 1, 2, 0, 3};
-        int mw = int(168 * U); int mh = int(42 * U);
-        for (int i = 0; i < 5; i++) {
-            if (IsCrab(foe.Look) && parts[i] == 1) { continue; }
-            AddBtn(10 + parts[i], SW - p - mw, y - gap - (mh + gap) * (5 - i), mw, mh, PartName(foe, parts[i]) + "  " + AimText(foe, parts[i]), false);
-        }
+    if (!TouchMode) {
+        string[] modes = {"1 WALK", "2 ATTACK", "3 USE"};
+        for (int i = 0; i < 3; i++) { AddBtn(20 + i, p + (int(78 * U) + gap) * i, y, int(78 * U), bh, modes[i], Mode == i); }
     }
+    if (AimWin || LootOn) { WindowButtons(); }
     if (BagOn) { DrawBag(y - gap); }
     DrawToast();
+    DrawWindow();
     for (int i = 0; i < Buttons.length(); i++) {
         Btn b = Buttons[i];
         Box(b.x, b.y, b.w, b.h, b.on ? ucolor(120, 62, 32, 235) : Panel, b.on ? Amber : Edge);
         Text(b.text, b.x, b.y, b.w, b.h, FontType::Small, Paper, FontFlag::CenterX | FontFlag::CenterY);
+        if (b.id >= 30 && b.id < 35) {
+            int s = b.w - int(12 * U) < int(76 * U) ? b.w - int(12 * U) : int(76 * U);
+            Icon(b.id - 30, b.x + (b.w - s) / 2, b.y + int(6 * U), s, LootN[b.id - 30]);
+            Text(ThingName[b.id - 30], b.x + int(3 * U), b.y + b.h - int(34 * U), b.w - int(6 * U), int(32 * U), FontType::Small, Paper, FontFlag::CenterX | FontFlag::CenterY);
+        }
     }
 
     if (TouchMode) {
@@ -1349,7 +1588,7 @@ void DrawPanel()
         Rect(0, 0, SW, SH, ucolor(60, 12, 6, 110));
         Centered("You go down. Someone drags you to the healer.", SW / 2, SH * 42 / 100, FontType::Big, Paper);
     }
-    else if (Now - MyHurt < 350) {
+    else if (Now >= MyHurt && Now - MyHurt < 350) {
         Rect(0, 0, SW, SH, ucolor(150, 24, 10, (350 - (Now - MyHurt)) / 5));
     }
 
@@ -1359,18 +1598,53 @@ void DrawPanel()
         if (AltOn && Hover.steps > 0 && EdgeX == 0 && EdgeY == 0 && Hover.at > 0 && Now - Hover.at < 400) {
             Centered("" + Hover.steps, m.x, m.y - int(20 * U), FontType::Big, Paper);
         }
-        // crosshair over an enemy, plain pointer elsewhere
-        Critter? over = ActorAt(m, 1.0f);
-        if (AimOn || (over != null && over.ProtoId == FoePid)) {
-            ucolor c = AimOn ? Amber : ucolor(255, 122, 92, 255);
-            float r = 11.0f * U;
-            Ring(float(m.x), float(m.y), r, 1.8f * U, c);
-            Quad(float(m.x) - r * 1.5f, float(m.y), float(m.x) - r * 0.4f, float(m.y), 1.8f * U, c);
-            Quad(float(m.x) + r * 0.4f, float(m.y), float(m.x) + r * 1.5f, float(m.y), 1.8f * U, c);
-            Quad(float(m.x), float(m.y) - r * 1.5f, float(m.x), float(m.y) - r * 0.4f, 1.8f * U, c);
-            Quad(float(m.x), float(m.y) + r * 0.4f, float(m.x), float(m.y) + r * 1.5f, 1.8f * U, c);
-        }
+        if (EdgeX == 0 && EdgeY == 0 && MouseLive) { DrawCursor(m); }
     }
+}
+
+// Walking: only the hex on the ground. Attack: a crosshair and the chance to hit. Use: an arrow that says what it will do
+void DrawCursor(ipos m)
+{
+    bool ui = AimWin || LootOn || OverButton(m) || Chosen.Dead;
+    mpos hex;
+    if (Mode == 0 && !ui && HexAt(m, hex)) { return; }
+    float x = float(m.x); float y = float(m.y);
+    if (Mode == 1 && !ui) {
+        Critter? foe = ActorAt(m, 1.0f);
+        bool on = foe != null && foe.ProtoId == FoePid;
+        ucolor c = on ? ucolor(255, 96, 64, 255) : ucolor(214, 150, 120, 255);
+        for (int i = 0; i < 2; i++) {
+            float w = (i == 0 ? 4.4f : 2.0f) * U; float q = 11.0f * U;
+            ucolor e = i == 0 ? ucolor(24, 19, 15, 220) : c;
+            Ring(x, y, q, w, e);
+            Quad(x - q * 1.6f, y, x - q * 0.4f, y, w, e);
+            Quad(x + q * 0.4f, y, x + q * 1.6f, y, w, e);
+            Quad(x, y - q * 1.6f, x, y - q * 0.4f, w, e);
+            Quad(x, y + q * 0.4f, x, y + q * 1.6f, w, e);
+        }
+        if (foe != null && on) {
+            Text(AimText(foe, 0), m.x + int(18 * U), m.y + int(12 * U), int(200 * U), int(26 * U), FontType::Big, ucolor(255, 96, 64, 255), FontFlag::Bordered);
+        }
+        return;
+    }
+    // arrow
+    for (int i = 0; i < 2; i++) {
+        float g = i == 0 ? 2.2f * U : 0.0f; float z = 1.0f * U;
+        int c = int((i == 0 ? ucolor(24, 19, 15, 255) : Amber).value);
+        int[] d = {int(x - g * 0.6f), int(y - g * 1.6f), c, int(x - g * 0.6f), int(y + 21 * z + g * 1.6f), c, int(x + 15 * z + g * 1.7f), int(y + 15 * z + g * 0.8f), c};
+        Game.DrawPrimitive(RenderPrimitiveType::TriangleList, d);
+        Quad(x + 6 * z, y + 14 * z, x + 11 * z, y + 25 * z, 4.6f * U + g * 1.8f, i == 0 ? ucolor(24, 19, 15, 255) : Amber);
+    }
+    if (ui) { return; }
+    string what = "";
+    Critter? who = ActorAt(m, 1.0f);
+    ident body; int chest = -1;
+    if (who != null) { what = who.ProtoId == FoePid ? who.Nick + ", " + Health(who) : "Talk"; }
+    else if (LootAt(m, 0, body, chest)) {
+        Critter? b = Find(body);
+        what = "Search: " + (chest >= 0 ? ChestName[chest] : (b != null ? b.Nick : ""));
+    }
+    if (!what.isEmpty()) { Text(what, m.x + int(22 * U), m.y + int(12 * U), int(300 * U), int(26 * U), FontType::Big, Amber, FontFlag::Bordered); }
 }
 
 [[Event]]

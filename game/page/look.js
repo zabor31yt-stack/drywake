@@ -4,7 +4,7 @@
 const PAL=Uint8Array.from(atob("AAAAAOzs7P/c3Nz/zMzM/7y8vP+wsLD/oKCg/5CQkP+AgID/dHR0/2RkZP9UVFT/SEhI/zg4OP8oKCj/ICAg//zs7P/s2Nj/3MTE/9CwsP/AoKD/sJCQ/6SAgP+UcHD/hGBg/3hUVP9oRET/WDg4/0wsLP88JCT/LBgY/yAQEP/s7Pz/2Njs/8TE3P+wsND/oKDA/5CQsP+AgKT/cHCU/2BghP9UVHj/RERo/zg4WP8sLEz/JCQ8/xgYLP8QECD//LDw/8RgqP9oJGD/TBRI/zgMNP8oECT/JAQk/xwMGP/8/Mj//Px8/+TYDP/MuBz/uJwo/6SIMP+QeCT/fGgY/2xYEP9YSAj/SDgE/zQoAP8gGAD/2Pyc/7TYhP+YuHD/eJhc/1x4SP9AWDT/KDgg/3BgUP9USDT/ODAg/2h4UP9weCD/cGgo/2BgJP9MRCT/ODAg/5ysnP94lHj/WHxY/0BoQP84WFj/MExI/yhEPP8gPCz/HDAk/xQoGP8QIBD/GDAY/xAkDP8IHAT/BBQA/wQMAP+MnJz/eJSY/2SIlP9QfJD/QGyM/zBYjP8sTHz/KERs/yA4XP8cMEz/GChA/5ykpP84SGj/UFhY/1hohP84QFD/vLy8/6ykmP+gkHz/lHxg/4hoTP98WDT/cEgk/2Q8FP9YMAj//MzM//ywsP/8mJj//Hx8//xkZP/8SEj//DAw//wAAP/gAAD/xAAA/6gAAP+QAAD/dAAA/1gAAP9AAAD//ODI//zElP/8uHj//Kxg//ycSP/8lCz//IgU//x8AP/cbAD/wGAA/6RQAP+ERAD/aDQA/0wkAP8wGAD/+NSk/9iweP/IoGT/vJBU/6yARP+cdDT/jGQo/3xYHP9wTBT/YEAI/1A0BP9AKAD/NCAA//zkuP/oyJj/1Kx8/8SQZP+wdEz/oFw4/5BMLP+EPCD/eCwY/2wgEP9cFAj/SAwE/zwEAP/86Nz/+NS8//TAoP/wsIT/8KBs//CUXP/YgFT/wHBI/6hgQP+QUDj/eEAw/2AwJP9IJBz/OBgU/2TkZP8UmBT/AKQA/1BQSP8AbAD/jIyE/xwcHP9oUDj/MCgg/4xwYP9IOCj/DAwM/zw8PP9sdGz/eIR4/4iUiP+UpJT/WGhg/2BwaP88+AD/ONQI/zS0EP8wlBT/KHQY//z8/P/w7ND/0LiI/5h8UP9oWDz/UEAk/zQoHP8YEAz/AwMD/wBsAP8Lcwf/G3sP/yuDG/9ra2//Y2d//1drj/8Ak6P/a7v///8AAP/XAAD/kysL//93AP//OwD/RwAA/3sAAP+zAAD/ewAA/0cAAP9TPyv/Szsr/0M3J/8/Myf/Ny8j/zMrI//8AAD//////w=="),c=>c.charCodeAt(0));
 // who is drawn by which set of frames
 const WHO={0:'hmlthr',1:'hmjmps',2:'hmwarr',3:'hmmetl',4:'hmcmbt',5:'hmbjmp',6:'hmmaxx',10:'nmvalt',11:'nmpeas',12:'nmgrch',13:'nmdocc',14:'nfprim',20:'mascp2',21:'mascrp'};
-const ACTS=['aa','ab','at','ao','aq','ak','ba','ha','hb','hj'];
+const ACTS=['aa','ab','at','ao','aq','ak','al','ba','ha','hb','hh','hj','hi'];
 const THING={tree:['tree1','tree2','tree3'],rock:['rock07','rock06','rock08','rock03'],bush:['weed03','weed02','bush1'],barrel:['barrel2','barrel'],crate:['boxes3','boxes1'],well:['well1'],torch:['flamp4'],totem:['sklpole2','sklpole3'],table:['table2'],head:['head2'],stall:['table6'],counter:['ltable1'],ribs:['bone03']};
 const LAND=['edg5000','edg5001','edg5002','edg5003','edg5004','edg5005','edg5006','edg5007','edg5008','edg6000','edg6008','edg3001'];
 const need=n=>{let m=n.match(/critters[\\/]([a-z0-9]{6})([a-z]{2})\.frm$/);if(m)return Object.values(WHO).includes(m[1])&&ACTS.includes(m[2])?m[1]+m[2]:'';m=n.match(/art[\\/](?:scenery|tiles)[\\/]([a-z0-9]+)\.frm$/);return m&&(LAND.includes(m[1])||Object.values(THING).flat().includes(m[1]))?m[1]:''};
@@ -27,12 +27,12 @@ if(!document.getElementById('canvas'))return;
 function frm(buf){const v=new DataView(buf),n=v.getUint16(8),px=new Uint8Array(buf);return[...Array(6)].map((_,d)=>{let p=62+v.getUint32(34+d*4),ax=v.getInt16(10+d*2),ay=v.getInt16(22+d*2);const L=[];for(let i=0;i<n;i++){const w=v.getUint16(p),h=v.getUint16(p+2);ax+=v.getInt16(p+8);ay+=v.getInt16(p+10);L.push({w,h,x:ax,y:ay,p:p+12});p+=12+v.getUint32(p+4)}
  return L.map(f=>({...f,im(){if(!f.c){f.c=new OffscreenCanvas(f.w,f.h);const g=f.c.getContext('2d'),im=g.createImageData(f.w,f.h);for(let i=0;i<f.w*f.h;i++){const k=px[f.p+i];if(k){im.data.set(PAL.subarray(k*4,k*4+3),i*4);im.data[i*4+3]=255}}g.putImageData(im,0,0)}return f.c}}))})}
 let own=null,table=null,on=false;const memo={},F=k=>memo[k]!==undefined?memo[k]:memo[k]=own.has(k)?frm(own.get(k)):null;
-// our frame number -> set of frames, position in it from 0 to 1, whether the figure travels in it
-const MAN=f=>f===0?[['ha','aa'],0]:f<9?[['hb','ab'],(f-1)/8,1]:f<17?[['at','ab'],(f-9)/8,1]:f<20?[['hj','aq'],[.25,.1,.5][f-17]]:f<23?[['ao'],(f-19.5)/3]:f<28?[['aq'],(f-22.5)/5]:f<33?[['ak'],(f-27.5)/5]:[['ba'],(f-33)/5];
-const BUG=f=>f===0?[['aa'],0]:f<9?[['ab'],(f-1)/8,1]:f<13?[['aq'],(f-8.5)/4]:f<15?[['ao'],(f-12.5)/2]:[['ba'],(f-15)/3];
-function figure(look,start,cols,w,h,ox,oy){const who=WHO[look];if(!who||!own.has(who+'aa'))return null;const c=new OffscreenCanvas(cols*w,h*6),g=c.getContext('2d');g.imageSmoothingQuality='high';
- for(let i=0;i<cols;i++){const[acts,t,go]=(look>19?BUG:MAN)(start+i),a=acts.find(a=>own.has(who+a))||'aa',set=F(who+a);for(let d=0;d<6;d++){const L=set[d],n=L.length,k=Math.min(n-1,Math.floor(t*n+1e-6)),f=L[k];let x=f.x,y=f.y;
-  if(go&&n>1){const m=(n-1)/2;let sx=0,sy=0,q=0,mx=0,my=0;L.forEach((e,j)=>{mx+=e.x/n;my+=e.y/n;sx+=(j-m)*e.x;sy+=(j-m)*e.y;q+=(j-m)**2});x-=sx/q*(k-m)+mx;y-=sy/q*(k-m)+my}
+// our movement -> sets of frames, best first. Frame counts match, a set of another length is stretched
+const MAN=[['ha','aa'],['hb','ab'],['at','ab'],['hh','aa'],['hj','aq'],['hi','aa'],['ao'],['ak'],['al','ak'],['ba']],BUG=[['aa'],['ab'],['aq'],['ao'],['ba']];
+function figure(look,an,cols,w,h,ox,oy){const who=WHO[look],beast=look>19;if(!who||!own.has(who+'aa'))return null;const c=new OffscreenCanvas(cols*w,h*6),g=c.getContext('2d');g.imageSmoothingQuality='high';
+ const acts=(beast?BUG:MAN)[an],a=acts.find(a=>own.has(who+a)),set=F(who+(a||'aa')),go=an===1||(an===2&&!beast);
+ for(let d=0;d<6;d++){const L=set[d],n=L.length;for(let i=0;i<cols;i++){const k=Math.min(n-1,Math.floor(i*n/cols)),f=L[k];let x=f.x,y=f.y;
+  if(go&&n>1){const e=L[n-1];x-=e.x*(k+1)/n;y-=e.y*(k+1)/n}
   g.save();g.beginPath();g.rect(i*w,d*h,w,h);g.clip();g.drawImage(f.im(),i*w+ox+(x-f.w/2)*1.5,d*h+oy+(y-f.h+5)*1.5,f.w*1.5,f.h*1.5);g.restore()}}return g}
 function land(X,Y,w,h){const T=LAND.filter(k=>own.has(k));if(!T.length)return null;const c=new OffscreenCanvas(w,h),g=c.getContext('2d');g.fillStyle='#6f5a45';g.fillRect(0,0,w,h);
  for(let a=-60;a<130;a++)for(let b=-60;b<130;b++){const x=a*48+b*32-X-48,y=-a*12+b*24-Y;if(x<-80||y<-36||x>w||y>h)continue;const r=Math.imul(a*7919+b*104729+77,2654435761)>>>16;g.drawImage(F(T[r%T.length])[0][0].im(),x,y)}return g}
@@ -55,8 +55,15 @@ function put(e,data){const g=gl0,{w,h}=e,W=w+2,b=new Uint8Array(W*(h+2)*4),s=new
  g.bindTexture(g.TEXTURE_2D,bt);ps.forEach((p,i)=>g.pixelStorei(p,old[i]));g.bindBuffer(g.PIXEL_UNPACK_BUFFER,bb)}
 function work(){const t=performance.now();while(queue.length&&performance.now()-t<12){const e=queue.shift();try{if(on){const g=make(e.r,e.w,e.h);if(g){put(e,g.getImageData(0,0,e.w,e.h).data);e.dirty=true}}else if(e.dirty){put(e,e.was);e.dirty=false}}catch(x){console.log('own art: '+x.message)}}
  if(queue.length)setTimeout(work,0);else{busy=false;for(const k in memo)delete memo[k]}}
-ready.then(ok=>{if(!ok)return;for(const e of early){e.r=sizes.get(e.w+'x'+e.h+'x'+e.k);if(e.r)seen.push(e)}early=[];try{on=localStorage.getItem('dw.own')!=='0'}catch(e){on=true}
- const b=document.createElement('button');b.type='button';b.id='dw-art';b.style.cssText='position:fixed;right:10px;top:78px;z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer';
- const say=()=>b.textContent=on?'Art: my files':'Art: Drywake';b.onclick=()=>{on=!on;try{localStorage.setItem('dw.own',on?'1':'0')}catch(e){}say();queue.length=0;seen.forEach(plan);document.getElementById('canvas').focus()};say();document.body.append(b);seen.forEach(plan)});
+function button(){const b=document.createElement('button');b.type='button';b.id='dw-art';b.style.cssText='position:fixed;right:10px;top:78px;z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer';document.body.append(b);return b}
+const canvasFocus=()=>document.getElementById('canvas').focus();
+ready.then(ok=>{const b=button();
+ if(!ok){b.textContent='Art: Drywake';b.title='Show my own art files instead';
+  const box=document.createElement('div');box.hidden=true;box.style.cssText='position:fixed;right:10px;top:122px;z-index:8;width:290px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:14px;font:15px/1.4 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.95);border:1px solid #6e543a';
+  box.innerHTML='<p style="margin:0 0 10px">Choose art files on this device: critter.dat, master.dat or fo_art .zip, several at once. They stay in this browser.</p><input type="file" multiple accept=".dat,.zip,.DAT,.ZIP" aria-label="Art files" style="max-width:100%;color:inherit"><p role="status" style="margin:10px 0 0"></p>';document.body.append(box);
+  const st=box.querySelector('[role=status]');b.onclick=()=>{box.hidden=!box.hidden;canvasFocus()};
+  box.querySelector('input').onchange=async e=>{st.textContent='Reading...';const r=await DWOwn.add(e.target.files);if(r.n){try{localStorage.setItem('dw.own','1')}catch(x){}location.reload()}else st.textContent='Nothing useful in: '+r.bad.join(', ')};return}
+ for(const e of early){e.r=sizes.get(e.w+'x'+e.h+'x'+e.k);if(e.r)seen.push(e)}early=[];try{on=localStorage.getItem('dw.own')!=='0'}catch(e){on=true}
+ const say=()=>b.textContent=on?'Art: original':'Art: Drywake';b.onclick=()=>{on=!on;try{localStorage.setItem('dw.own',on?'1':'0')}catch(e){}say();queue.length=0;seen.forEach(plan);canvasFocus()};say();seen.forEach(plan)});
 window.DWSeen=seen;
 })();

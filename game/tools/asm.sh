@@ -18,6 +18,13 @@ s=s.replace(k2,'''    // the game fills the whole window, sharp on dense screens
       Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: k });
       Object.defineProperty(Module, 'foScreenWidth', { enumerable: true, get: function () { return Math.round(innerWidth * k()); } });
       Object.defineProperty(Module, 'foScreenHeight', { enumerable: true, get: function () { return Math.round(innerHeight * k()); } });
+      // the engine is one step late after the window changes: tell it twice more
+      var again = 0;
+      window.addEventListener('resize', function () {
+        if (again > 0) { return; }
+        again = 1;
+        setTimeout(function () { var left = 2; (function go() { window.dispatchEvent(new Event('resize')); if (--left > 0) { setTimeout(go, 250); } else { again = 0; } })(); }, 80);
+      });
     })();
 '''+k2)
 open(p,'w').write(s)

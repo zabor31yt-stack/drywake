@@ -30,11 +30,16 @@ namespace Drywake
 ///@ Property Critter Server int32 Mad Mutable
 ///@ Property Critter Server int32 FoeSlot Mutable
 ///@ Property Critter Client int32 AnimPhase Mutable
+///@ Property Critter Client int32 AnimVX Mutable
+///@ Property Critter Client int32 AnimVY Mutable
+///@ Property Critter Client int32 ShotAt Mutable
+///@ Property Critter Client int32 ShotFrom Mutable
+///@ Property Critter Client int32 FidgetAt Mutable
+///@ Property Critter Client bool StoopBox Mutable
 ///@ Property Critter Client int32 AnimX Mutable
 ///@ Property Critter Client int32 AnimY Mutable
 ///@ Property Critter Client int32 AnimMove Mutable
 ///@ Property Critter Client int32 AnimRun Mutable
-///@ Property Critter Client int32 AimUntil Mutable
 ///@ Property Critter Client int32 FallAt Mutable
 ///@ Property Critter Client int32 HitAt Mutable
 ///@ Property Critter Client int32 StoopAt Mutable
@@ -46,12 +51,14 @@ namespace Drywake
 ///@ RemoteCall Server Reload()
 ///@ RemoteCall Server TalkTo(ident targetId)
 ///@ RemoteCall Server Search(ident bodyId, int32 chest)
+///@ RemoteCall Server Take(ident bodyId, int32 chest, int32 what)
 ///@ RemoteCall Server Use(int32 what)
 ///@ RemoteCall Server Chat([MaxBytes 400] string text)
 ///@ RemoteCall Client Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
 ///@ RemoteCall Client Say(ident who, string text)
 ///@ RemoteCall Client Note(string text)
-///@ RemoteCall Client Stoop(ident who)
+///@ RemoteCall Client Stoop(ident who, bool chest)
+///@ RemoteCall Client Loot(ident bodyId, int32 chest, int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
 ///@ RemoteCall Client Took(int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
 
 ///@ Enum FontType Small = 1
@@ -70,13 +77,15 @@ const hstring FolkPid = "Townsfolk".hstr();
 const hstring FoePid = "Hostile".hstr();
 const hstring LocationPid = "DrywakeLocation".hstr();
 const hstring MapPid = "DrywakeTown".hstr();
-const int WalkSpeed = 84;
-const int RunSpeed = 200;
+// The Life After: 80 pixels a second on foot, running is twice as fast
+const int WalkSpeed = 80;
+const int RunSpeed = 160;
 const int ApMax = 1000;
 const int RunCost = 33;
 const int GunCost = 300;
 const int AimCost = 100;
 const int ReloadCost = 200;
+const int SearchCost = 100;
 const int GunRange = 13;
 const int MagSize = 8;
 
@@ -141,6 +150,7 @@ const int[] FolkY = {36, 76, 51, 79, 77};
 const string[] FolkName = {"Pell, hatch keeper", "Hobb, barkeep", "Lott, trader", "Ushan, healer", "Old Teya"};
 int64[] FoeBack = {0, 0, 0};
 int64[] ChestFull = {0, 0, 0};
+int[] ChestGoods = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 int64 TickNo = 0;
 
 // Milliseconds since the server started. 64 bits, so it never wraps
@@ -406,7 +416,7 @@ void Attack(Player player, ident targetId, int part)
     me.Ap = me.Ap - cost;
     me.Mag = me.Mag - 1;
     me.RestUntil = T() + 600;
-    me.NextAct = T() + 350;
+    me.NextAct = T() + 600;
 
     bool hit = Game.Random(1, 100) <= HitChance(dist, aimed, me.ShakyUntil > T());
     int damage = hit ? Game.Random(7, 13) : 0;
@@ -454,6 +464,14 @@ void Hurt(Map map, Critter who, int damage, Critter by)
     // the body stays for three minutes; for the first half a minute only the one who brought it down may search it
     who.DownUntil = T() + 180000;
     who.Full = 1;
+    if (IsCrab(who.Look)) {
+        who.Tails = 1;
+    }
+    else {
+        who.Jackets = 1;
+        who.Rivets = Game.Random(8, 16);
+        who.Rags = Game.Random(0, 1);
+    }
     who.Killer = by.Id;
     who.FreeAt = T() + 30000;
     if (by.ProtoId == PlayerPid) {
@@ -576,7 +594,44 @@ void TalkTo(Player player, ident targetId)
     player.ClientCall.Say(npc.Id, line);
 }
 
-// Searching a body or a chest: next to it, kneeling, two action points
+// Searching a body or a chest: next to it, kneeling. Opens a window with what is inside, the server keeps the goods
+bool Reach(Player player, Map map, Critter me, ident bodyId, int chest)
+{
+    if (chest >= 0) {
+        if (chest >= ChestX.length() || Game.GetDistance(me.Hex, mpos(ChestX[chest], ChestY[chest])) > 2) {
+            return false;
+        }
+        if (ChestFull[chest] <= T()) {
+            // refilled every four minutes
+            ChestFull[chest] = T() + 240000;
+            ChestGoods[chest * 5] = Game.Random(5, 12);
+            ChestGoods[chest * 5 + 3] = chest == 2 ? 1 : 0;
+            ChestGoods[chest * 5 + 4] = 1;
+        }
+        return true;
+    }
+    Critter? b = map.GetCritter(bodyId);
+    if (b == null || !b.Dead || b.ProtoId != FoePid || Game.GetDistance(me.Hex, b.Hex) > 2) {
+        return false;
+    }
+    if (b.FreeAt > T() && b.Killer != me.Id) {
+        player.ClientCall.Note("Not your kill. Wait half a minute.");
+        return false;
+    }
+    return true;
+}
+
+void ShowLoot(Player player, Map map, ident bodyId, int chest)
+{
+    if (chest >= 0) {
+        int k = chest * 5;
+        player.ClientCall.Loot(ident(), chest, ChestGoods[k], ChestGoods[k + 1], ChestGoods[k + 2], ChestGoods[k + 3], ChestGoods[k + 4]);
+        return;
+    }
+    Critter? b = map.GetCritter(bodyId);
+    if (b != null) { player.ClientCall.Loot(b.Id, -1, b.Rivets, b.Tails, b.Jackets, b.Beers, b.Rags); }
+}
+
 [[ServerRemoteCall]]
 void Search(Player player, ident bodyId, int chest)
 {
@@ -585,66 +640,73 @@ void Search(Player player, ident bodyId, int chest)
         return;
     }
     Map? map = me.GetMap();
-    if (map == null) {
+    if (map == null || !Reach(player, map, me, bodyId, chest)) {
         return;
     }
-    int rivets = 0; int tails = 0; int jackets = 0; int beers = 0; int rags = 0;
-    if (chest >= 0 && chest < ChestX.length()) {
-        mpos at = mpos(ChestX[chest], ChestY[chest]);
-        if (Game.GetDistance(me.Hex, at) > 2) {
-            return;
-        }
-        if (ChestFull[chest] > T()) {
-            player.ClientCall.Note("Empty. Somebody was here before you.");
-            return;
-        }
-        ChestFull[chest] = T() + 240000;
-        me.SetDir(Game.GetDirection(me.Hex, at));
-        rivets = Game.Random(5, 12);
-        rags = 1;
-        beers = chest == 2 ? 1 : 0;
+    if (me.Ap < SearchCost) {
+        player.ClientCall.Note("Not enough action points.");
+        return;
     }
+    mpos at = me.Hex;
+    if (chest >= 0) { at = mpos(ChestX[chest], ChestY[chest]); }
     else {
-        Critter? body = map.GetCritter(bodyId);
-        if (body == null || !body.Dead || body.ProtoId != FoePid || Game.GetDistance(me.Hex, body.Hex) > 2) {
-            return;
-        }
-        if (body.Full == 0) {
-            player.ClientCall.Note("Nothing left here.");
-            return;
-        }
-        if (body.FreeAt > T() && body.Killer != me.Id) {
-            player.ClientCall.Note("Not your kill. Wait half a minute.");
-            return;
-        }
-        body.Full = 0;
-        if (me.Hex != body.Hex) { me.SetDir(Game.GetDirection(me.Hex, body.Hex)); }
-        if (IsCrab(body.Look)) {
-            tails = 1;
-        }
-        else {
-            jackets = 1;
-            rivets = Game.Random(8, 16);
-            rags = Game.Random(0, 1);
-        }
+        Critter? b = map.GetCritter(bodyId);
+        if (b != null) { at = b.Hex; }
     }
     me.StopMoving();
-    me.NextAct = T() + 900;
+    if (me.Hex != at) { me.SetDir(Game.GetDirection(me.Hex, at)); }
+    me.Ap = me.Ap - SearchCost;
+    me.NextAct = T() + 500;
     me.RestUntil = T() + 900;
-    me.Rivets = me.Rivets + rivets;
-    me.Tails = me.Tails + tails;
-    me.Jackets = me.Jackets + jackets;
-    me.Beers = me.Beers + beers;
-    me.Rags = me.Rags + rags;
     Critter[] all = map.GetCritters(PlayerPid, CritterFindType::Any);
     for (int i = 0; i < all.length(); i++) {
         Player? p = all[i].GetPlayer();
-        if (p != null) { p.ClientCall.Stoop(me.Id); }
+        if (p != null) { p.ClientCall.Stoop(me.Id, chest >= 0); }
     }
-    player.ClientCall.Took(rivets, tails, jackets, beers, rags);
+    ShowLoot(player, map, bodyId, chest);
 }
 
-// 0 is beer, 1 is a bandage
+// One kind of thing out of a body or a chest, or everything with -1
+[[ServerRemoteCall]]
+void Take(Player player, ident bodyId, int chest, int what)
+{
+    Critter? me = player.GetControlledCritter();
+    if (me == null || me.Dead || what < -1 || what > 4) {
+        return;
+    }
+    Map? map = me.GetMap();
+    if (map == null || !Reach(player, map, me, bodyId, chest)) {
+        return;
+    }
+    int[] n = {0, 0, 0, 0, 0};
+    if (chest >= 0) {
+        for (int i = 0; i < 5; i++) {
+            if (what >= 0 && what != i) { continue; }
+            n[i] = ChestGoods[chest * 5 + i];
+            ChestGoods[chest * 5 + i] = 0;
+        }
+    }
+    else {
+        Critter? b = map.GetCritter(bodyId);
+        if (b == null) {
+            return;
+        }
+        if (what < 0 || what == 0) { n[0] = b.Rivets; b.Rivets = 0; }
+        if (what < 0 || what == 1) { n[1] = b.Tails; b.Tails = 0; }
+        if (what < 0 || what == 2) { n[2] = b.Jackets; b.Jackets = 0; }
+        if (what < 0 || what == 3) { n[3] = b.Beers; b.Beers = 0; }
+        if (what < 0 || what == 4) { n[4] = b.Rags; b.Rags = 0; }
+        if (b.Rivets + b.Tails + b.Jackets + b.Beers + b.Rags == 0) { b.Full = 0; }
+    }
+    me.Rivets = me.Rivets + n[0];
+    me.Tails = me.Tails + n[1];
+    me.Jackets = me.Jackets + n[2];
+    me.Beers = me.Beers + n[3];
+    me.Rags = me.Rags + n[4];
+    if (n[0] + n[1] + n[2] + n[3] + n[4] > 0) { player.ClientCall.Took(n[0], n[1], n[2], n[3], n[4]); }
+    ShowLoot(player, map, bodyId, chest);
+}
+
 [[ServerRemoteCall]]
 void Use(Player player, int what)
 {
@@ -816,7 +878,8 @@ void Think(Map map, Critter foe, Critter[] people)
 
 int Foot(Critter foe, bool chase)
 {
-    int s = chase ? (foe.Look == 21 ? 125 : 150) : 70;
+    // The Life After: great scorpion 40, small one 60, people 80 and twice that at a run
+    int s = foe.Look == 21 ? 40 : (foe.Look == 20 ? 60 : (chase ? RunSpeed : WalkSpeed));
     return foe.LameUntil > T() ? s / 2 : s;
 }
 

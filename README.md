@@ -27,7 +27,7 @@ Headland map with a shelter, a village, a bar and a trader. Six heroes, two kind
 - `game/art2/`: current pictures. `game/art/`: pictures of the old town, kept for history.
 - `game/art-src/`: C programs that render figures and scenery. `game/tools/map2.py` lays out the map, `pack2.py` packs figures. Paths inside the tools point at the build machine.
 - `game/page/look.js`: the art switch. It reads files the player picks on their own computer and shows them only in that browser. The repository has the file reader with its colour table and a list of file names, no Fallout pictures.
-- `docs/frames/`: library of character frames.
+- `docs/frames/`: library of character frames. `docs/SCALE.md`: sizes and frame counts everything must keep to.
 
 ## Next
 1. Two people on the new map, a real phone, the big scorpion and chests.

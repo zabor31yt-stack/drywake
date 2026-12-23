@@ -10,10 +10,8 @@ def h(im):
     return k
 T=[]
 f=json.loads('['+open(A+'figs.json').read().replace(' ',',')+']')
-for i in range(0,len(f),7):
-    look,n,w,hh,ox,oy,k=f[i:i+7]
-    for s in range(0,n,13):
-        im=Image.open(A+f'f{k}_{s//13}.png');c=min(13,n-s);assert im.size==(c*w,hh*6);T.append([im.width,im.height,h(im),'f',look,s,c,w,hh,ox,oy])
+for i in range(0,len(f),8):
+    look,an,n,w,hh,ox,oy,k=f[i:i+8];im=Image.open(A+f'f{k}.png');assert im.size==(n*w,hh*6);T.append([im.width,im.height,h(im),'f',look,an,n,w,hh,ox,oy])
 for y in range(5):
     for x in range(8):im=Image.open(A+f'g{x}_{y}.png');T.append([im.width,im.height,h(im),'g',x*400,y*400])
 g={'__name__':'m'};sys.argv=['x','plan']

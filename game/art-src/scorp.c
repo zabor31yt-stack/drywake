@@ -24,7 +24,9 @@ static float sd(const P*p,V q){
  V l=sub(toT(q),p->a);
  if(p->t==1){V e=v(l.x/p->b.x,l.y/p->b.y,l.z/p->b.z);float k0=len(e);V e2=v(l.x/(p->b.x*p->b.x),l.y/(p->b.y*p->b.y),l.z/(p->b.z*p->b.z));float k1=len(e2);return k1<1e-6f?-1:k0*(k0-1)/k1;}
  V d=v(fabsf(l.x)-p->b.x+p->r1,fabsf(l.y)-p->b.y+p->r1,fabsf(l.z)-p->b.z+p->r1);V o=v(fmaxf(d.x,0),fmaxf(d.y,0),fmaxf(d.z,0));return len(o)+fminf(fmaxf(d.x,fmaxf(d.y,d.z)),0)-p->r1;}
-static float map(V p,int*mat){float d=1e9f,bd=1e9f;int bm=0;for(int i=0;i<np;i++){float e=sd(&pr[i],p);if(e<bd){bd=e;bm=pr[i].m;}float k=pr[i].k;if(k>0){float h=CL(.5f+.5f*(d-e)/k,0,1);d=d+(e-d)*h-k*h*(1-h);}else d=fminf(d,e);}if(mat)*mat=bm;return d;}
+static V bc[80];static float br[80];
+static void bounds(void){for(int i=0;i<np;i++){P*p=&pr[i];if(p->t==0){bc[i]=mul(add(p->a,p->b),.5f);br[i]=len(sub(p->a,p->b))*.5f+fmaxf(p->r1,p->r2);}else{bc[i]=tor(p->a.x,p->a.y,p->a.z);br[i]=.5f+(p->t==1?fmaxf(p->b.x,fmaxf(p->b.y,p->b.z)):len(p->b));}}}
+static float map(V p,int*mat){float d=1e9f,bd=1e9f;int bm=0;for(int i=0;i<np;i++){{V q=sub(p,bc[i]);float lim=fmaxf(d+pr[i].k,mat?bd:-1e9f)+br[i];if(lim<1e8f&&lim>0&&dot(q,q)>lim*lim)continue;}float e=sd(&pr[i],p);if(e<bd){bd=e;bm=pr[i].m;}float k=pr[i].k;if(k>0){float h=CL(.5f+.5f*(d-e)/k,0,1);d=d+(e-d)*h-k*h*(1-h);}else d=fminf(d,e);}if(mat)*mat=bm;return d;}
 // whole body tilt for falls
 static float tilt,liftz;static V un(V p){p.x-=30*sinf(tilt);p.z-=liftz;float c=cosf(tilt),s=sinf(tilt);return v(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);} // inverse of the backward tilt
 static V fw(V p){float c=cosf(tilt),s=sinf(tilt);return v(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
@@ -98,47 +100,57 @@ static void body(Pose q){np=0;tilt=q.til;liftz=q.til>0?sinf(q.til)*4.5f:0;
  else {V f=q.aim==1?nrm(add(mul(TX,1),v(0,0,.02f))):nrm(add(mul(TX,.32f),v(0,-.05f,1)));if(q.til>.2f)f=nrm(add(mul(TY,-.7f),mul(TZ,.7f)));V a0=add(hand[1],mul(f,-17)),b0=add(hand[1],mul(f,23));cone(WOOD,a0,b0,.75f,.7f,0);cone(BONE,b0,add(b0,mul(f,6)),1.5f,.2f,0);cone(BONE,add(b0,mul(f,2)),add(add(b0,mul(f,-1)),mul(TY,1.8f)),.7f,.2f,0);cone(STRAP,add(b0,mul(f,-3)),b0,1.15f,1.15f,0);}
 }
 #define K 1.5f
-#define W 144
-#define H 132
+#define W 288
+#define H 264
+#define BASE 3
 #define S 3
 static const float SE=.4337f,CE=.9011f;static float th;
 static V toLocal(V w){float s=sinf(th),c=cosf(th);return v(w.x*s+w.y*c,-w.x*c+w.y*s,w.z);}
 static V dirLocal(V w){return toLocal(w);}
 static float field(V w,int*m,V*b){V p=un(toLocal(w));if(b)*b=p;return map(p,m);}
-static int march(V o,V d,float mx,float*tt){float t=0;for(int i=0;i<90&&t<mx;i++){float e=field(add(o,mul(d,t)),0,0);if(e<.04f){*tt=t;return 1;}t+=fmaxf(e*.85f,.05f);}return 0;}
-static void frame(unsigned char*out,int stride){V d=v(0,CE,-SE),up=v(0,SE,CE);V L=nrm(v(-.55f,-.42f,1.25f));
- for(int y=0;y<H;y++)for(int x=0;x<W;x++){V acc=v(0,0,0);int hit=0;float sh=0;
-  for(int j=0;j<S*S;j++){float u=(x+(j%S+.5f)/S-W/2.f)/K,w=((H-24)-(y+(j/S+.5f)/S))/K;V o=add(add(v(u,0,0),mul(up,w)),mul(d,-90));float t;
+static int march(V o,V d,float mx,float*tt){float t=0;for(int i=0;i<140&&t<mx;i++){float e=field(add(o,mul(d,t)),0,0);if(e<.04f){*tt=t;return 1;}t+=fmaxf(e*.85f,.05f);}return 0;}
+static int X0,X1,Y0,Y1;static void bbox(void){X0=W;X1=0;Y0=H;Y1=0;V L=nrm(v(-.55f,-.42f,1.25f));float s=sinf(th),c=cosf(th);
+ for(int i=0;i<np;i++){V p=fw(bc[i]);p.x+=30*sinf(tilt);p.z+=liftz;V w=v(p.x*s-p.y*c,p.x*c+p.y*s,p.z);float r=br[i]+1;V g=sub(w,mul(L,w.z/L.z));
+  for(int k=0;k<2;k++){V q=k?g:w;float R=k?r*1.7f:r,x=q.x*K+W/2.f,y=(H-24*BASE)-(q.y*SE+q.z*CE)*K;R*=K;X0=fminf(X0,x-R);X1=fmaxf(X1,x+R+1);Y0=fminf(Y0,y-R);Y1=fmaxf(Y1,y+R+1);}}
+ X0=CL(X0,0,W);X1=CL(X1,0,W);Y0=CL(Y0,0,H);Y1=CL(Y1,0,H);}
+static void frame(unsigned char*out,int stride){bbox();V d=v(0,CE,-SE),up=v(0,SE,CE);V L=nrm(v(-.55f,-.42f,1.25f));
+ for(int y=Y0;y<Y1;y++)for(int x=X0;x<X1;x++){V acc=v(0,0,0);int hit=0;float sh=0;
+  for(int j=0;j<S*S;j++){float u=(x+(j%S+.5f)/S-W/2.f)/K,w=((H-24*BASE)-(y+(j/S+.5f)/S))/K;V o=add(add(v(u,0,0),mul(up,w)),mul(d,-170));float t;
    V g=add(o,mul(d,o.z/SE));
-   if(march(o,d,190,&t)&&o.z-t*SE>-1.5f){V p=add(o,mul(d,t));int m;V b;field(p,&m,&b);float e=.12f;V n=nrm(v(field(add(p,v(e,0,0)),0,0)-field(add(p,v(-e,0,0)),0,0),field(add(p,v(0,e,0)),0,0)-field(add(p,v(0,-e,0)),0,0),field(add(p,v(0,0,e)),0,0)-field(add(p,v(0,0,-e)),0,0)));
+   if(march(o,d,340,&t)&&o.z-t*SE>-1.5f){V p=add(o,mul(d,t));int m;V b;field(p,&m,&b);float e=.12f;V n=nrm(v(field(add(p,v(e,0,0)),0,0)-field(add(p,v(-e,0,0)),0,0),field(add(p,v(0,e,0)),0,0)-field(add(p,v(0,-e,0)),0,0),field(add(p,v(0,0,e)),0,0)-field(add(p,v(0,0,-e)),0,0)));
     float ao=0;for(int i=1;i<4;i++){float h=i*1.3f;ao+=(h-field(add(p,mul(n,h)),0,0))/(1<<i);}ao=CL(1-ao*.42f,.25f,1);
     float df=fmaxf(dot(n,L),0),s=1;float q;if(df>0&&march(add(p,mul(n,.35f)),L,60,&q))s=.12f;
     float sk=.5f+.5f*n.z,rim=powf(1-fabsf(dot(n,d)),3)*.10f;V c=shade(b,m);float sp=0;if(m==METAL||m==BRASS||m==STRAP||m==BOOT||isS){V hh=nrm(sub(L,d));sp=powf(fmaxf(dot(n,hh),0),22)*(m==BRASS||m==METAL?.7f:.16f)*s;}
     V li=add(mul(v(1.55f,1.4f,1.12f),df*s),mul(v(.34f,.37f,.42f),ao*(.45f+.75f*sk)));c=v(c.x*li.x*1.12f+sp+rim*c.x,c.y*li.y*1.12f+sp*.95f+rim*c.y,c.z*li.z*1.12f+sp*.85f+rim*c.z);acc=add(acc,c);hit++;}
-   else {float q;if(march(add(g,v(0,0,.1f)),L,80,&q))sh+=1;}}
+   else {float q;if(march(add(g,v(0,0,.1f)),L,150,&q))sh+=1;}}
   unsigned char*o=out+y*stride+x*4;int n=S*S;if(hit*2>=n){V c=mul(acc,1.f/hit);o[0]=CL(powf(c.x,.4545f),0,1)*255;o[1]=CL(powf(c.y,.4545f),0,1)*255;o[2]=CL(powf(c.z,.4545f),0,1)*255;o[3]=255;}
   else {o[0]=26;o[1]=19;o[2]=12;o[3]=(sh+hit)/n*105;}}}
 static float lerp(float a,float b,float t){return a+(b-a)*t;}
 
 static float SZ=1;
-static void scorp(int f){np=0;tilt=0;liftz=0;float pi=3.14159f,bob=0,claw=0,tail=0,dead=0,back=0,roll=0;float w=-1;
- if(f>=1&&f<=8)w=(f-1)/8.f*2*pi;else if(f>=9&&f<13){float u[4]={-.35f,.5f,1,.35f};tail=u[f-9];claw=.6f*fabsf(tail);}else if(f>=13&&f<15){back=f==13?1:.5f;}else if(f>=15){float u[4]={.3f,.7f,1,1};dead=u[f-15];}
+static const int CNT[5]={11,8,11,6,8};
+static void scorp(int act,int i){np=0;tilt=0;liftz=0;float pi=3.14159f,claw=0,tail=0,dead=0,back=0,roll=0,sway=0;float w=-1;
+ if(act==0){float t=i/11.f*2*pi;sway=sinf(t);claw=.22f*fmaxf(0,sinf(t*2));}
+ if(act==1)w=i/8.f*2*pi;
+ if(act==2){float u[11]={-.15f,-.32f,-.38f,.1f,.7f,1,1,.75f,.45f,.2f,.05f};tail=u[i];claw=.6f*fabsf(tail);}
+ if(act==3){float u[6]={.6f,1,.85f,.55f,.3f,.1f};back=u[i];}
+ if(act==4){float u[8]={.12f,.3f,.52f,.75f,.92f,1,1,1};dead=u[i];}
  (void)roll;TX=v(1,0,0);TY=v(0,1,0);TZ=v(0,0,1);float bz=(8.5f-back*1.5f)*(1-dead)+4.2f*dead;if(w>=0)bz+=.5f*sinf(w*2);T0=v((tail>0?tail*3:0)-back*3+dead*9,0,bz);
  ell(SUIT,v(6,0,.6f),v(9,8,5.8f),1.5f);ell(SUIT,v(-3,0,.9f),v(9,9,6.6f),1.5f);ell(SUIT,v(-11,0,.6f),v(7,6.8f,5.2f),1.5f);
  for(int i=0;i<4;i++)ell(YOKE,v(3.5f-i*5,0,1.6f),v(1.1f,8.9f-(i==3)*1.9f,6.2f),.4f);
  ell(BONE,v(12.6f,1.6f,2.6f),v(.9f,.8f,.8f),0);ell(BONE,v(12.6f,-1.6f,2.6f),v(.9f,.8f,.8f),0);cone(YOKE,tor(13,1.6f,-1),tor(16.4f,1,-2),1.5f,.6f,.3f);cone(YOKE,tor(13,-1.6f,-1),tor(16.4f,-1,-2),1.5f,.6f,.3f);
- for(int s=-1;s<2;s+=2){for(int i=0;i<4;i++){float ph=w<0?0:w+(i%2)*pi+(s>0?pi:0);float sw=w<0?0:3.4f*sinf(ph),up=w<0?0:fmaxf(0,cosf(ph))*3;
+ for(int s=-1;s<2;s+=2){for(int i=0;i<4;i++){float ph=w<0?0:w+(i%2)*pi+(s>0?pi:0);float sw=w<0?0:5.6f*sinf(ph),up=w<0?0:fmaxf(0,cosf(ph))*3;
    float x=7-i*4.8f,fx=x+(1.5f-i)*3.6f+sw;V a=tor(x,s*5.5f,0),k=v(T0.x+x+(1.5f-i)*2+sw*.5f,s*(12.5f+2*dead),(bz+6.5f+up)*(1-dead)+3*dead),e=v(T0.x+fx,s*(20-7*dead),.9f+up+4.5f*dead);cone(YOKE,a,k,1.6f,1.25f,.5f);cone(SUIT,k,e,1.3f,.55f,.3f);}
   float o=claw*3;V a=tor(9,s*5,1),k=tor(13+claw*3,s*(13-dead*2),2.5f*(1-dead)-1.5f*dead),h=tor(21+claw*5,s*(10.5f-o),1.8f*(1-dead)-2*dead);cone(SUIT,a,k,2.3f,2,.6f);cone(SUIT,k,h,2,2.7f,.6f);
   cone(SUIT,h,add(h,v(4.5f,-s*.4f,0)),3.6f,3,.8f);cone(YOKE,add(h,v(5,s*1.6f,0)),add(h,v(12,s*.2f-s*1.2f,.4f)),2,.5f,.4f);cone(YOKE,add(h,v(5,-s*2.2f,0)),add(h,v(11,-s*2.6f,0)),1.5f,.4f,.4f);}
  V p=tor(-15,0,1.5f);float an=2.75f-tail*.1f;if(w>=0)an+=.05f*sinf(w);
- for(int i=0;i<6;i++){float st=5.6f*(1-dead*.3f);an-= (tail<0?.38f:.44f+tail*.0f)*(1-dead)+dead*.02f;float A=an+dead*0;V d=v(cosf(A)*1.f,(dead>0?.35f*dead*sinf(i*.6f):.10f*sinf(w>=0?w:0)),sinf(A));if(dead>0){d=nrm(v(d.x*(1-dead)-dead,.3f*dead,d.z*(1-dead)-.05f*dead));}
+ for(int i=0;i<6;i++){float st=5.6f*(1-dead*.3f);an-= (tail<0?.38f:.44f+tail*.0f)*(1-dead)+dead*.02f;float A=an+dead*0;V d=v(cosf(A)*1.f,(dead>0?.35f*dead*sinf(i*.6f):.10f*sinf(w>=0?w:0)+.13f*sway),sinf(A));if(dead>0){d=nrm(v(d.x*(1-dead)-dead,.3f*dead,d.z*(1-dead)-.05f*dead));}
   if(tail>0&&i>1){d=nrm(add(d,v(tail*1.3f,0,-tail*.25f*(i-1))));}
   V n=add(p,mul(d,st));if(n.z<2.5f)n.z=2.5f;cone(i%2?SUIT:YOKE,p,n,3-i*.12f,2.7f-i*.12f,.5f);p=n;}
  V d=dead>0?v(-.8f,.6f,0):nrm(v(1,0,-.55f-.5f*fmaxf(tail,0)));V e=add(p,mul(d,2.5f));cone(SUIT,p,e,3.1f,2.7f,.6f);cone(BOOT,e,add(e,mul(nrm(add(d,v(0,0,dead>0?0:-.7f))),6)),1.7f,.15f,.3f);
  for(int i=0;i<np;i++){P*q=&pr[i];if(q->t==1){q->a=add(mul(sub(add(T0,q->a),v(0,0,0)),SZ),mul(T0,-1));q->b=mul(q->b,SZ);}else{q->a=mul(q->a,SZ);q->b=mul(q->b,SZ);q->r1*=SZ;q->r2*=SZ;}q->k*=SZ;}
 }
-int main(int c,char**a){isS=1;who=9;SZ=atof(a[1]);int NF=19;COLS[SUIT]=atoi(a[2])?0x4a3626:0x6b4a2a;COLS[YOKE]=atoi(a[2])?0x2f2219:0x4c3420;COLS[BONE]=0x120c08;COLS[BOOT]=0x1a120c;int only=c>4?atoi(a[4]):-1;
+int main(int c,char**a){isS=1;who=9;SZ=atof(a[1]);int NF=44;COLS[SUIT]=atoi(a[2])?0x4a3626:0x6b4a2a;COLS[YOKE]=atoi(a[2])?0x2f2219:0x4c3420;COLS[BONE]=0x120c08;COLS[BOOT]=0x1a120c;int only=c>4?atoi(a[4]):-1;
  unsigned char*o=calloc((size_t)W*NF*H*6,4);
- for(int f=0;f<NF;f++){if(only>=0&&f%only)continue;scorp(f);for(int r=0;r<6;r++){th=(30+60*r)*3.14159265f/180;frame(o+((size_t)r*H*W*NF+f*W)*4,W*NF*4);}}
+ int f=0;for(int an=0;an<5;an++)for(int i=0;i<CNT[an];i++,f++){if(only>=0&&f%only)continue;scorp(an,i);bounds();for(int r=0;r<6;r++){th=(30+60*r)*3.14159265f/180;frame(o+((size_t)r*H*W*NF+f*W)*4,W*NF*4);}}
  char n[32];sprintf(n,"s%s.raw",a[3]);FILE*F=fopen(n,"wb");fwrite(o,4,(size_t)W*NF*H*6,F);fclose(F);return 0;}
