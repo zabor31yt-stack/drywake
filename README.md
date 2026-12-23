@@ -16,7 +16,7 @@ Working rules for assistants: `AGENTS.md`. Current review task: `REVIEW.md`.
 - No keys, passwords or server addresses in the repository.
 
 ## Versions
-- `main`: the accepted version. Tag `v1-old-town` is the first town on the engine.
+- `main`: the accepted version. Commit `3559684` is the first town on the engine, before the new map.
 - `claude/...`: work in progress by Claude, one pull request per change.
 
 ## Works now
