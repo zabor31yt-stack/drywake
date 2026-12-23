@@ -50,12 +50,13 @@ start() { sudo systemctl daemon-reload; sudo systemctl enable drywake-game drywa
 sudo systemctl stop drywake-game drywake-web 2>/dev/null || true
 sudo rm -rf $D.old; [ -d $D ] && sudo mv $D $D.old
 sudo mv $D.new $D
-start
+# a failed start must not stop the script here: the way back is below
+start || echo "The services did not start."
 if healthy; then echo "UPDATED: game and page answer"; exit 0; fi
 echo "New version does not answer."
 if [ -d $D.old ]; then
   sudo systemctl stop drywake-game drywake-web || true
-  sudo rm -rf $D.bad; sudo mv $D $D.bad; sudo mv $D.old $D; start
-  echo "Previous version is back."
+  sudo rm -rf $D.bad; sudo mv $D $D.bad; sudo mv $D.old $D; start || true
+  if healthy; then echo "Previous version is back."; else echo "Previous version is in place but does not answer. Look: sudo journalctl -u drywake-game -n 50"; fi
 fi
 exit 1

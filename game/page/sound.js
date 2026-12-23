@@ -3,7 +3,7 @@
 'use strict';
 // what happens in the game -> file names, one of them at random
 const FILES={shot:['waa1xxx1','waa1xxx2'],load:['wra1xxx1'],empty:['woa1xxx1'],hurtman:['hmxxxxao','hmxxxxap'],dieman:['hmxxxxba','hmxxxxbb'],
- sting20:['mascp2aq'],hurt20:['mascp2ao'],die20:['mascp2ba'],sting21:['mascrpaq'],hurt21:['mascrpao'],die21:['mascrpba'],
+ punch:['hmxxxxaq'],sting20:['mascp2aq'],hurt20:['mascp2ao'],die20:['mascp2ba'],sting21:['mascrpaq'],hurt21:['mascrpao'],die21:['mascrpba'],
  open:['iocntnra'],close:['iccntnra'],take:['ipickup1'],beer:['beer'],button:['ib1p1xx1'],wind:['gntlwind','gntlwin1','gustwind','gustwin1']};
 const NAMES=new Set(Object.values(FILES).flat());
 // Interplay ACM: a packed sound of the nineties. Returns {rate, data}

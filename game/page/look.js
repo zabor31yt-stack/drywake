@@ -31,13 +31,13 @@ window.DWOwn={
   if(got.length)await tx('readwrite',s=>{for(const[k,v]of got)s.put(v,k)});else bad.push(f.name);n+=got.length}catch(e){bad.push(f.name)}}return{n,bad}}};
 if(!document.getElementById('canvas'))return;
 
-function frm(buf){const v=new DataView(buf),n=v.getUint16(8),px=new Uint8Array(buf);return[...Array(6)].map((_,d)=>{let p=62+v.getUint32(34+d*4),ax=v.getInt16(10+d*2),ay=v.getInt16(22+d*2);const L=[];for(let i=0;i<n;i++){const w=v.getUint16(p),h=v.getUint16(p+2);ax+=v.getInt16(p+8);ay+=v.getInt16(p+10);L.push({w,h,x:ax,y:ay,p:p+12});p+=12+v.getUint32(p+4)}
- return L.map(f=>({...f,im(){if(!f.c){f.c=new OffscreenCanvas(f.w,f.h);const g=f.c.getContext('2d'),im=g.createImageData(f.w,f.h);for(let i=0;i<f.w*f.h;i++){const k=px[f.p+i];if(k){im.data.set(PAL.subarray(k*4,k*4+3),i*4);im.data[i*4+3]=255}}g.putImageData(im,0,0)}return f.c}}))})}
+function frm(buf){const v=new DataView(buf),n=v.getUint16(8);if(!n||n>200)throw Error('broken FRM');const px=new Uint8Array(buf);return[...Array(6)].map((_,d)=>{let p=62+v.getUint32(34+d*4),ax=v.getInt16(10+d*2),ay=v.getInt16(22+d*2);const L=[];for(let i=0;i<n;i++){const w=v.getUint16(p),h=v.getUint16(p+2);ax+=v.getInt16(p+8);ay+=v.getInt16(p+10);L.push({w,h,x:ax,y:ay,p:p+12});p+=12+v.getUint32(p+4)}
+ if(L.some(f=>!f.w||!f.h||f.w>2000||f.h>2000||f.p+f.w*f.h>px.length))throw Error('broken FRM');return L.map(f=>({...f,im(){if(!f.c){f.c=new OffscreenCanvas(f.w,f.h);const g=f.c.getContext('2d'),im=g.createImageData(f.w,f.h);for(let i=0;i<f.w*f.h;i++){const k=px[f.p+i];if(k){im.data.set(PAL.subarray(k*4,k*4+3),i*4);im.data[i*4+3]=255}}g.putImageData(im,0,0)}return f.c}}))})}
 let own=null,table=null,on=false;const memo={},F=k=>memo[k]!==undefined?memo[k]:memo[k]=own.has(k)?frm(own.get(k)):null;
 // our movement -> sets of frames, best first. Frame counts match, a set of another length is stretched
-const MAN=[['ha','aa'],['hb','ab'],['at','ab'],['hh','aa'],['hj','aq'],['hi','aa'],['ao'],['ak'],['al','ak'],['ba']],BUG=[['aa'],['ab'],['aq'],['ao'],['ba']];
+const MAN=[['ha','aa'],['hb','ab'],['at','ab'],['hh','aa'],['hj','aq'],['hi','aa'],['ao'],['ak'],['al','ak'],['ba'],['aq'],['aa'],['ab'],['at','ab'],['ao']],BUG=[['aa'],['ab'],['aq'],['ao'],['ba']];
 function figure(look,an,cols,w,h,ox,oy){const who=WHO[look],beast=look>19;if(!who||!own.has(who+'aa'))return null;const c=new OffscreenCanvas(cols*w,h*6),g=c.getContext('2d');g.imageSmoothingQuality='high';
- const acts=(beast?BUG:MAN)[an],a=acts.find(a=>own.has(who+a)),set=F(who+(a||'aa')),go=an===1||(an===2&&!beast);
+ const acts=(beast?BUG:MAN)[an],a=acts.find(a=>own.has(who+a)),set=F(who+(a||'aa')),go=an===1||((an===2||an===12||an===13)&&!beast);
  for(let d=0;d<6;d++){const L=set[d],n=L.length;for(let i=0;i<cols;i++){const k=Math.min(n-1,Math.floor(i*n/cols)),f=L[k];let x=f.x,y=f.y;
   if(go&&n>1){const e=L[n-1];x-=e.x*(k+1)/n;y-=e.y*(k+1)/n}
   g.save();g.beginPath();g.rect(i*w,d*h,w,h);g.clip();g.drawImage(f.im(),i*w+ox+(x-f.w/2)*1.5,d*h+oy+(y-f.h+5)*1.5,f.w*1.5,f.h*1.5);g.restore()}}return g}
@@ -54,7 +54,7 @@ function skin(e){const t=e.r[1],{w,h}=e;if(!own.has(LAND[0]))return null;const W
  for(let i=0;i<d.length;i+=4){if(d[i+3]<128){d[i+3]=0;continue}let r=d[i],G=d[i+1],b=d[i+2];const rust=r>G*1.45;if(s&&s[i+3]&&!rust){const k=Math.min(1.7,Math.max(.3,Math.pow(lum(i)/mid,.95)))*1.1;r=s[i]*k;G=s[i+1]*k;b=s[i+2]*k}const k=pal(Math.min(255,r),Math.min(255,G),Math.min(255,b));d[i]=PAL[k];d[i+1]=PAL[k+1];d[i+2]=PAL[k+2];d[i+3]=255}
  g.putImageData(im,0,0);const out=new OffscreenCanvas(w,h),u=out.getContext('2d');u.imageSmoothingEnabled=false;u.drawImage(c,0,0,W,H,0,0,w,h);return u}
 const make=(e,r=e.r,w=e.w,h=e.h)=>r[0]==='f'?figure(...r.slice(1)):r[0]==='g'?land(r[1],r[2],w,h):thing(r[1],r[2],w,h,r[3],r[4])||skin(e);
-const curs=()=>{if(window.DWCur)DWCur.from(on&&own.has('stdarrow')?n=>{const f=F(n);return f&&f[0][0].im()}:null)};
+const curs=()=>{if(window.DWCur)DWCur.from(on&&own.has('stdarrow')?n=>{try{const f=F(n);return f&&f[0][0].im()}catch(e){return null}}:null)};
 
 const P=WebGL2RenderingContext.prototype,sub=P.texSubImage2D,seen=[];let early=[],sizes=null,gl0=null;
 const sum=b=>{let k=2166136261;for(let i=0;i<b.length;i+=388)if(b[i+3])for(let j=0;j<4;j++)k=Math.imul(k^b[i+j],16777619)>>>0;return k};

@@ -36,7 +36,7 @@ static float fbm(V p){return ns(p)*.55f+ns(mul(p,2.1f))*.3f+ns(mul(p,4.3f))*.15f
 static V rgb(int h){V c=v((h>>16&255)/255.f,(h>>8&255)/255.f,(h&255)/255.f);return v(powf(c.x,2.2f),powf(c.y,2.2f),powf(c.z,2.2f));}
 static int COLS[NM]={0xb5805c,0x2b1d15,0x74492f,0x453e33,0x2c2219,0x7a6343,0x7d7a63,0x4b3a28,0x55575a,0x9c927a,0x8a4524,0xb08a3c,0x3a2c1f,0x6e4a2d,0xc9bd9c,0x6b4a2c,0x8f7f62,0x3d3025};
 static const char*DIG[10]={"111101101101111","010110010010111","111001111100111","111001011001111","101101111001001","111100111001111","111100111101111","111001010010010","111101111101111","111101111001111"};
-static int who,var;static int isS;
+static int bare=0;static int who,var;static int isS;
 static V shade(V p,int m){ // p in body space
  V c=rgb(COLS[m]);V t=toT(p);float d=fbm(mul(p,.55f)),f=ns(mul(p,1.7f));
  c=mul(c,.62f+.62f*d+.16f*(f-.5f));
@@ -97,7 +97,7 @@ static void body(Pose q){np=0;hdt=q.head;tilt=q.til;liftz=q.til>0?sinf(q.til)*4.
   int am=(who==0||who==3)?COAT:who==1?SUIT:SKIN;ell(am,v(0,s*8.2f,16.8f),v(3.2f,3,3.3f),1.6f);cone(am,sh,el,who==2?2.6f:3.1f,who==2?2.2f:2.6f,1);cone(am,el,mix(el,h,.86f),who==2?2.2f:2.7f,who==2?1.6f:2.1f,.8f);
   if(who==2)cone(WRAP,mix(el,h,.45f),mix(el,h,.85f),2.3f,2,0);if(who==1)cone(GLOVE,mix(el,h,.68f),h,2.5f,2.2f,.2f);
   ell(who!=2?GLOVE:SKIN,toT(add(h,mul(d2,1))),v(2,1.9f,2.1f),.5f);}
- if(who!=2){V f=q.aim==1?fd[1]:nrm(add(mul(fd[1],.75f),mul(TX,.65f)));V g=add(hand[1],mul(f,1.5f));cone(METAL,g,add(g,mul(f,7)),1.05f,.8f,0);cone(WOOD,g,add(g,v(0,0,-2)),1,.9f,0);}
+ if(bare);else if(who!=2){V f=q.aim==1?fd[1]:nrm(add(mul(fd[1],.75f),mul(TX,.65f)));V g=add(hand[1],mul(f,1.5f));cone(METAL,g,add(g,mul(f,7)),1.05f,.8f,0);cone(WOOD,g,add(g,v(0,0,-2)),1,.9f,0);}
  else {V f=q.aim==1?nrm(add(mul(TX,1),v(0,0,.02f))):nrm(add(mul(TX,.32f),v(0,-.05f,1)));if(q.til>.2f)f=nrm(add(mul(TY,-.7f),mul(TZ,.7f)));V a0=add(hand[1],mul(f,-17)),b0=add(hand[1],mul(f,23));cone(WOOD,a0,b0,.75f,.7f,0);cone(BONE,b0,add(b0,mul(f,6)),1.5f,.2f,0);cone(BONE,add(b0,mul(f,2)),add(add(b0,mul(f,-1)),mul(TY,1.8f)),.7f,.2f,0);cone(STRAP,add(b0,mul(f,-3)),b0,1.15f,1.15f,0);}
 }
 #define K 1.5f
@@ -127,7 +127,7 @@ static void frame(unsigned char*out,int stride){bbox();V d=v(0,CE,-SE),up=v(0,SE
   unsigned char*o=out+y*stride+x*4;int n=S*S;if(hit*2>=n){V c=mul(acc,1.f/hit);o[0]=CL(powf(c.x,.4545f),0,1)*255;o[1]=CL(powf(c.y,.4545f),0,1)*255;o[2]=CL(powf(c.z,.4545f),0,1)*255;o[3]=255;}
   else {o[0]=26;o[1]=19;o[2]=12;o[3]=(sh+hit)/n*105;}}}
 static float lerp(float a,float b,float t){return a+(b-a)*t;}
-static const int CNT[10]={12,8,10,4,5,3,6,9,11,11};
+static const int CNT[11]={12,8,10,4,5,3,6,9,11,11,11};
 static Pose pose(int an,int i){Pose q;memset(&q,0,sizeof q);q.sl=.1f;q.sr=.12f;q.el=.25f;q.er=.35f;q.hl=.05f;q.hr=-.05f;q.kl=.04f;q.kr=.04f;q.lean=.03f;float pi=3.14159f,n=CNT[an];
  if(an==0){float t=i/n*2*pi,u=.5f-.5f*cosf(t);q.lean=.03f+.025f*sinf(t);q.twist=.10f*sinf(t);q.head=i<1?0:.75f*sinf(t)*(sinf(t)>0?1:.8f);q.sl=.1f+.10f*u;q.el=.25f+.22f*u;q.sr=.12f-.05f*u;q.er=.35f+.16f*u;q.hl=.05f+.06f*u;q.kl=.04f+.12f*u;}
  if(an==1){float t=i/n*2*pi;float A=.54f;q.hl=A*sinf(t)+.04f;q.hr=-A*sinf(t)+.04f;q.kl=.08f+.8f*powf(fmaxf(0,cosf(t)),1.3f);q.kr=.08f+.8f*powf(fmaxf(0,-cosf(t)),1.3f);q.sl=-.52f*sinf(t);q.sr=.44f*sinf(t)+.05f;q.el=.3f+.15f*(1-sinf(t));q.er=.4f+.15f*(1+sinf(t));q.lean=.07f;q.twist=-.16f*sinf(t);}
@@ -137,12 +137,15 @@ static Pose pose(int an,int i){Pose q;memset(&q,0,sizeof q);q.sl=.1f;q.sr=.12f;q
  if(an==7){float u[9]={.22f,.55f,.85f,1,1,1,.8f,.45f,.15f};float k=u[i];q.hl=1.45f*k;q.hr=.35f*k;q.kl=1.65f*k;q.kr=1.75f*k;q.lean=.62f*k;q.sl=.1f+.85f*k+(i==4?.3f:i==5?.15f:0);q.sr=.12f+.4f*k+(i==3?.35f:0);q.el=.35f;q.er=.4f;}
  if(an==8){float u[11]={.15f,.45f,.78f,1,1,1,1,.8f,.52f,.25f,.08f};float k=u[i];q.lean=.03f+.42f*k;q.sl=.1f+1.05f*k+(i==4?.18f:i==5?-.12f:0);q.el=.25f+.35f*k;q.sr=.12f-.12f*k;q.hl=.05f+.42f*k;q.hr=-.05f-.18f*k;q.kl=.04f+.5f*k;q.kr=.04f+.18f*k;q.twist=-.2f*k;}
  if(an==9){float u[11]={.08f,.2f,.38f,.62f,.9f,1.18f,1.42f,1.56f,1.5f,1.53f,1.53f};float k=(i+1)/11.f;q.til=u[i];q.hl=.45f*sinf(k*pi)+.12f;q.hr=-.08f;q.kl=.8f*sinf(k*pi)+.2f;q.kr=.3f*sinf(k*pi)+.05f;q.sl=1.3f*sinf(k*pi)+.1f;q.sr=.9f*sinf(k*pi)-.1f;q.el=.4f;q.er=.3f;q.ab=.9f*k;q.lean=-.1f;}
+ /* punch: guard, wind up, strike with the right on frames 4-5, back */
+ if(an==10){float g[11]={.45f,.9f,1,1,1,1,1,1,.85f,.5f,.15f},p[11]={0,-.35f,-.8f,-.2f,1,1,.55f,.2f,0,0,0};float G=g[i],k=p[i],o=fmaxf(k,0),b=fmaxf(-k,0);
+  q.sl=lerp(.1f,.85f,G)-.25f*o;q.el=lerp(.25f,1.75f,G);q.sr=lerp(.12f,.62f,G)+.9f*o-.75f*b;q.er=lerp(.35f,1.75f,G)-1.62f*o+.15f*b;q.twist=.42f*o-.40f*b;q.lean=.03f+.05f*G+.13f*o-.05f*b;q.hl=.05f+.36f*G+.12f*o;q.hr=-.05f-.28f*G-.12f*o;q.kl=.04f+.30f*G+.12f*o;q.kr=.04f+.16f*G;q.head=-.42f*o*.6f+.4f*b*.6f;}
  return q;}
-int main(int c,char**a){who=atoi(a[1]);var=c>3?atoi(a[3]):0;int folk=c>4,NF=folk?12:79;
+int main(int c,char**a){who=atoi(a[1]);var=c>3?atoi(a[3]):0;int folk=c>4;bare=c>2&&atoi(a[2])<=-3;int test=c>2&&atoi(a[2])==-4;int NF=folk?12:bare?47:79;static const int BA[5]={10,0,1,2,6};
  static const int CV[6][2]={{0,0},{0x3f5c58,0x8a7a4e},{0x7d6c45,0x5d4a3a},{0x5a4b52,0x7a6a55},{0x4a4238,0x6a2f22},{0x55603f,0x7d7a63}};
  if(who==3){int*q=(int*)COLS;q[SKIN]=0x98694b;q[COAT]=var?0x5c4a35:0x3a3029;q[PANTS]=var?0x4c4a42:0x55503f;q[SCARF]=0x6d2f22;q[HAIR]=var?0x4a3a2a:0x7a2c1c;}
  else if(var&&who==0){int*q=(int*)COLS;q[COAT]=CV[var][0];q[SCARF]=CV[var][1];}
  else if(var&&who==1){int*q=(int*)COLS;q[SUIT]=0x6f7358;q[YOKE]=0x3f4a3c;q[HAIR]=0x7a5a34;}
  else if(var&&who==2){int*q=(int*)COLS;q[SKIN]=0x8a5a3c;q[LEATHER]=0x55483a;q[HAIR]=0x15110e;}unsigned char*o=calloc((size_t)W*NF*H*6,4);int only=c>2?atoi(a[2]):-1;
- int f=0;for(int an=0;an<(folk?1:10);an++)for(int i=0;i<CNT[an];i++,f++){if(only>=0&&f%only)continue;if(only==-2&&an!=2)continue;body(pose(an,i));bounds();for(int r=0;r<6;r++){th=(30+60*r)*3.14159265f/180;frame(o+(r*H*W*NF+f*W)*4,W*NF*4);}}
- char n[32];sprintf(n,"f%d_%d%s.raw",who,var,only==-2?"_run":"");FILE*F=fopen(n,"wb");fwrite(o,4,W*NF*H*6,F);fclose(F);return 0;}
+ int f=0;for(int u=0;u<(folk?1:bare?5:10);u++)for(int an=bare?BA[u]:u,i=0;i<CNT[an];i++,f++){if(test&&u)continue;if(only>=0&&f%only)continue;if(only==-2&&an!=2)continue;body(pose(an,i));bounds();for(int r=0;r<6;r++){th=(30+60*r)*3.14159265f/180;frame(o+(r*H*W*NF+f*W)*4,W*NF*4);}}
+ char n[32];sprintf(n,"f%d_%d%s.raw",who,var,only==-2?"_run":bare?(test?"_t":"_b"):"");FILE*F=fopen(n,"wb");fwrite(o,4,W*NF*H*6,F);fclose(F);return 0;}

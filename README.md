@@ -24,7 +24,7 @@ Working rules for assistants: `AGENTS.md`. Current review task: `REVIEW.md`.
 - `claude/...`: work in progress by Claude, one pull request per change.
 
 ## Works now
-Headland map with a shelter, a village, a bar and a trader. Seven heroes, two kinds of scorpions, a raider. Searching bodies and chests, a bag, beer, bandages. Walking and running for action points, one person per hex, aimed shots, death and the healer. The camera moves at the screen edges and does not follow the hero. Touch stick, full screen, reconnect.
+Headland map with a shelter, a village, a bar and a trader. Seven heroes, two kinds of scorpions, a raider. Searching bodies and chests, a bag, beer, bandages. Walking and running for action points, one person per hex, two slots (pistol and fists), aimed attacks at eight parts, death and the healer. The camera moves at the screen edges and does not follow the hero. Touch stick, full screen, reconnect.
 
 ## Where things are
 - `game/scripts/`: server and client rules. `game/maps/DrywakeTown2.fomap`: the current map.
