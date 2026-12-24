@@ -10,6 +10,10 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir "$T/x"
 tar xJf "$PACK" -C "$T/x"; S=$T/x/drywake-server
 [ -s "$S/$KEY" ] || { echo "No channel key in the package, nothing to take the fingerprint of."; exit 1; }
 sha256sum "$S/$KEY" | cut -d' ' -f1 > "$S/channel-key.sha256"; SECRET=$(tr -d '\n' < "$S/$KEY"); rm -r "$S/game/Workspace"
+# the library is updated more often than the game: always ship the one from this checkout, not the one packed with the game
+LIB=$(cd "$(dirname "$0")/../../library" && pwd)
+rm -rf "$S/web/frames"; mkdir -p "$S/web/frames"; cp "$LIB/phone/index.html" "$S/web/frames/"; cp -r "$LIB/art" "$S/web/frames/"
+(cd "$S/web/frames" && sha256sum -c --quiet "$LIB/phone/files.sha256") || { echo "The library does not match its list of checksums."; exit 1; }
 rm -f "$S/install.sh"   # the server uses its own copy
 if grep -rqF -e "$SECRET" "$S"; then echo "The secret key is still somewhere in the package."; exit 1; fi
 BAD=$(find "$S" -iregex '.*\.\(key\|pem\|dat\|frm\|acm\|zip\|env\)'); [ -z "$BAD" ] || { echo "These files must not be public:"; echo "$BAD"; exit 1; }
