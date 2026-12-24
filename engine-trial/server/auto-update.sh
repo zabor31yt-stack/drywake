@@ -13,7 +13,7 @@ setup() {
   [ "$(id -u)" = 0 ] || { echo "Run as root."; exit 1; }
   local ref=${1:?commit or branch} raw key=/opt/drywake/game/Workspace/TutorialChannel.key t
   raw=${DRYWAKE_RAW:-https://raw.githubusercontent.com/zabor31yt-stack/drywake/$ref/engine-trial/server}
-  for c in curl tar xz sha256sum python3; do command -v $c >/dev/null || { echo "Missing: $c"; exit 1; }; done
+  for c in curl tar xz flock sha256sum python3; do command -v $c >/dev/null || { echo "Missing: $c"; exit 1; }; done
   if [ ! -s /etc/drywake/channel.key ]; then
     { [ -f $key ] && [ ! -L $key ]; } || { echo "The game is not installed here yet."; exit 1; }
     install -d -m 700 /etc/drywake; install -m 600 $key /etc/drywake/channel.key
@@ -50,6 +50,7 @@ report() { [ -d $WEB ] && printf 'installed: %s\nlast try: %s\n' "$(cat $STATE/i
 
 check() {
   local info tag sum t code
+  exec 8>$STATE/lock; flock -n 8 || { echo "Another check is running."; exit 0; }
   code=$(curl -sSL --connect-timeout 15 --max-time 60 --max-filesize 1000 -o $STATE/latest -w '%{http_code}' "$BASE/latest/download/update.txt") || { echo "GitHub does not answer, next try in two minutes."; exit 0; }
   [ "$code" = 404 ] && { echo "No releases yet."; exit 0; }
   [ "$code" = 200 ] || { echo "GitHub answered $code."; exit 0; }

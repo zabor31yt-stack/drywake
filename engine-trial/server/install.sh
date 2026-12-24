@@ -3,6 +3,9 @@
 # The new version is checked first; if it does not start, the previous one comes back.
 # Usage: install.sh [folder with the package]; by default the folder of this script.
 set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo bash "$0" "$@"
+# one installation at a time, by hand or by the timer: they share the same folders
+exec 9>/run/drywake-install.lock; flock -w 600 9 || { echo "Another installation is still running."; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "This build is for x86_64 servers only."; exit 1; }
 SRC=$(cd "${1:-$(dirname "$0")}" && pwd); D=/opt/drywake
 KEY=game/Workspace/TutorialChannel.key; SAVED=/etc/drywake/channel.key   # the saved key is written by auto-update.sh
@@ -10,11 +13,12 @@ for f in game/server game/Resources/Scripts.fores game/Resources/Maps.fores lib/
   [ -s "$SRC/$f" ] || { echo "Package is incomplete: $f"; exit 1; }
 done
 [ -z "$(find "$SRC" -type l)" ] || { echo "Links are not allowed in the package."; exit 1; }
-# a package from GitHub has no secret key, only its fingerprint: the server's own key must be the one the client was built for
-if [ ! -s "$SRC/$KEY" ]; then
-  [ -s "$SRC/channel-key.sha256" ] || { echo "Package is incomplete: no key and no fingerprint."; exit 1; }
-  sudo test -s $SAVED || { echo "No saved key on this server."; exit 1; }
-  [ "$(sudo sha256sum $SAVED | cut -d' ' -f1)" = "$(cat "$SRC/channel-key.sha256")" ] || { echo "The package was built for another channel key."; exit 1; }
+# the client is built for one server key. A package from GitHub has no key, only its fingerprint; once a key is saved here, any other is refused
+if [ -s "$SRC/$KEY" ]; then PRINT=$(sha256sum "$SRC/$KEY" | cut -d' ' -f1)
+elif [ -s "$SRC/channel-key.sha256" ]; then PRINT=$(cat "$SRC/channel-key.sha256"); [ -s $SAVED ] || { echo "No saved key on this server."; exit 1; }
+else echo "Package is incomplete: no key and no fingerprint."; exit 1; fi
+if [ -s $SAVED ] && [ "$(sha256sum $SAVED | cut -d' ' -f1)" != "$PRINT" ]; then
+  echo "The package was built for another channel key. To change the key on purpose, first remove $SAVED, install by hand and run the auto-update setup again."; exit 1
 fi
 python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$SRC/web-server.py"
 id drywake >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin drywake
