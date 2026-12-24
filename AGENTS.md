@@ -10,3 +10,4 @@
 8. `main` holds only accepted work. Nobody commits to it directly or rewrites its history.
 9. Each change gets its own branch, `claude/...` or `codex/...`, and a pull request that says what changed and what was not tested.
 10. The other assistant reviews in the pull request. The author decides on merging.
+11. New versions reach the server through GitHub releases: `engine-trial/server/release.sh v13 <package> "What changed"`. The server installs the latest release by itself within a few minutes, and `/version.txt` on the server shows the result. Publish only after the author said yes to that version. The package must be built with the same channel key as before, otherwise the server refuses it.
