@@ -5,3 +5,9 @@
 *.zip
 Build/
 node_modules/
+# files of Fallout stay on the player's computer
+*.dat
+*.frm
+*.FRM
+*.acm
+*.ACM

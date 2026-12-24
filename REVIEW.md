@@ -1,44 +1,22 @@
-# Review task: Drywake on the engine
+# Review task for Codex: branch `claude/new-map`
 
-Version: branch `main`, commit titled "Forbid shooting from inside the town". Review only, change no files.
+Do not edit the code. Answer in the pull request. Every finding: file and line, what is wrong, how The Life After does it (file and line there), how serious it is.
 
-There are two versions on the author's Mac. This folder is the FOnline engine version. `~/Projects/drywake` is a separate version with a Node.js server, stage 1 of its `PLAN.md`. Do not mix or edit them. Use its owner decisions as requirements here too.
+## 1. Main question: do we follow The Life After?
+The reference is https://github.com/cvet/fonline-tla and the engine guides in https://github.com/cvet/fonline (`Docs/en`). Compare with our `game/scripts/` and `game/page/`, and list what matches, what differs and what is missing:
+- cursors and what the default cursor does: there `Cursor.fogui`, `FixedDropMenu.fos`, `DropMenuHandler.fos`, `GuiScreensExt.fos`; here `Target`, `Click`, `DrawCursor` in `DrywakeClient.fos`, and `cursors.js`;
+- hotkeys: there `InputHandler.fos` and the help text; here `OnKeyDown`;
+- walking and running speed, frames per step, one critter per hex, the route: see `docs/SCALE.md`, `Foot` in `Drywake.fos`, `DrawMan`;
+- map scrolling and centring: `MoveCamera`, `FindEdge`;
+- action points, chance to hit, aimed shots, reloading, looting: `Drywake.fos`;
+- sounds: there `Sounds.fos`, `Effects.fos`; here `sound.js`, `Hear`.
+Left out on purpose for now: explosions, wear, poison, critical hits, injuries, character builds, misses hitting neighbours, weapon jams, hold-button menu.
 
-## Read
-- `game/scripts/Drywake.fos`: rules shared by both sides, and the whole server (AngelScript)
-- `game/scripts/DrywakeClient.fos`: drawing, input, panel
-- `engine-trial/server/web-server.py`, `install.sh`, `game/page/`: web page, WebSocket proxy, reconnect, installer
-- `engine-trial/changes.patch`: small changes to the engine
-- `game/tools/map.py`: turns the painted town into blocked hexes
+## 2. The game itself
+Login, clocks, `KeepApart`, `Search`, `Use`, `TalkTo` in `Drywake.fos`; delayed clicks, touch and the six-way stick in `DrywakeClient.fos`; one fixed pixel density in `game/tools/asm.sh`; installer with rollback in `engine-trial/server/`. Are the findings of the first review fixed?
 
-Skip `prototype/`, `game/art/`, `game/tools/bake.html`. They are the old prototype and generated pictures.
-Engine API source: https://github.com/cvet/fonline at `5469504a5f1f513cad441760cbfeba78654034b1`, folder `Source/Scripting`.
+## 3. The library, `library/`
+Do its numbers in `orig.json` and `ours.json` and its tables of movements, cursors and keys agree with the code and with The Life After? Is the page itself sound?
 
-## Expected behaviour
-- One hex holds one person. 10 or more players share one map and the same enemies.
-- 10 action points, full refill in about 7 s. Running costs 0.33 AP per hex. A shot costs 3, an aimed one 4, reloading 2.
-- The client only asks. The server decides movement speed, hits, damage, ammo and death.
-- Nobody can shoot from inside the town (owner decision, added last, only the outside case was tested).
-- Enemies ignore players inside the town. A dead player wakes up in the clinic after 4.5 s.
-- A player who leaves disappears from the map. A lost connection reloads the page.
-
-## Check, most important first
-1. Cheating: can a modified client run free, shoot too often or through walls, heal, get rivets, crash the server or fill its memory?
-2. Remote calls: missing login, dead player, odd or huge values, calls sent very often, calling `EnterWorld` twice.
-3. Critter life: objects destroyed inside loops or events, leaving while dead or in a fight, respawn when hexes are busy.
-4. `web-server.py` on a public address: stuck connections, thread growth, reading files outside the web folder.
-5. `Clock` is a 32-bit count of milliseconds. What breaks after weeks without a restart?
-6. Client: touch and mouse mixed, held stick when the window loses focus, cost of `DrawTown` on an old phone.
-7. Distance from Fallout rules worth fixing first: hit chance, AP costs, speeds.
-
-8. Compare with stages 2 to 8 of `~/Projects/drywake/PLAN.md`: what does this version already cover, what is missing? Which version should be continued, and why?
-
-## Already known, no need to report
-Characters are not saved. No inventory, loot crates, sound or night. No phone chat. No HTTPS. No login or passwords. Players cannot hurt each other.
-
-## Not tested yet
-Real phone, the author's Mac, ten real people, days of uptime.
-
-## Answer
-In Russian, from serious to minor. For each finding: file and line, what breaks and when, how to fix. Say plainly if a part has no problems. List what you could not check. The engine cannot be built from this folder alone, so mark findings that need a running game.
-Write the result into the section "Ревью Codex" of the Drywake page in Notion. If Notion is not available, answer in the current chat.
+## 4. The player's files
+`look.js`, `sound.js`, `library/index.html`: nothing may leave the browser, a broken archive must not break the game, the game must work without files.

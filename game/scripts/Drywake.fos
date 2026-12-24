@@ -13,32 +13,58 @@ namespace Drywake
 ///@ Property Critter Common int32 Mag Mutable OwnerSync
 ///@ Property Critter Common int32 Rivets Mutable OwnerSync
 ///@ Property Critter Common int32 Kills Mutable OwnerSync
-///@ Property Critter Server int32 RestUntil Mutable
-///@ Property Critter Server int32 NextAct Mutable
-///@ Property Critter Server int32 HurtAt Mutable
-///@ Property Critter Server int32 LameUntil Mutable
-///@ Property Critter Server int32 ShakyUntil Mutable
-///@ Property Critter Server int32 DownUntil Mutable
+///@ Property Critter Common int32 Tails Mutable OwnerSync
+///@ Property Critter Common int32 Jackets Mutable OwnerSync
+///@ Property Critter Common int32 Beers Mutable OwnerSync
+///@ Property Critter Common int32 Rags Mutable OwnerSync
+///@ Property Critter Common int32 Full Mutable PublicSync
+///@ Property Critter Common bool Fists Mutable PublicSync
+///@ Property Critter Server ident Killer Mutable
+///@ Property Critter Server ident OpenBody Mutable
+///@ Property Critter Server int32 OpenChest Mutable
+///@ Property Critter Server int64 FreeAt Mutable
+///@ Property Critter Server int64 RestUntil Mutable
+///@ Property Critter Server int64 NextAct Mutable
+///@ Property Critter Server int64 HurtAt Mutable
+///@ Property Critter Server int64 LameUntil Mutable
+///@ Property Critter Server int64 ShakyUntil Mutable
+///@ Property Critter Server int64 DownUntil Mutable
+///@ Property Critter Server int64 NextChat Mutable
 ///@ Property Critter Server int32 Mad Mutable
 ///@ Property Critter Server int32 FoeSlot Mutable
 ///@ Property Critter Client int32 AnimPhase Mutable
+///@ Property Critter Client int32 AnimVX Mutable
+///@ Property Critter Client int32 AnimVY Mutable
+///@ Property Critter Client int32 ShotAt Mutable
+///@ Property Critter Client int32 ShotFrom Mutable
+///@ Property Critter Client bool Swing Mutable
+///@ Property Critter Client int32 FidgetAt Mutable
+///@ Property Critter Client bool StoopBox Mutable
 ///@ Property Critter Client int32 AnimX Mutable
 ///@ Property Critter Client int32 AnimY Mutable
 ///@ Property Critter Client int32 AnimMove Mutable
 ///@ Property Critter Client int32 AnimRun Mutable
-///@ Property Critter Client int32 AimUntil Mutable
 ///@ Property Critter Client int32 FallAt Mutable
+///@ Property Critter Client int32 HitAt Mutable
+///@ Property Critter Client int32 StoopAt Mutable
 ///@ Property Critter Client int32 SayUntil Mutable
 ///@ Property Critter Client string SayText Mutable
 
 ///@ RemoteCall Server EnterWorld([MaxBytes 64] string nick, int32 look)
 ///@ RemoteCall Server Attack(ident targetId, int32 part)
 ///@ RemoteCall Server Reload()
+///@ RemoteCall Server Slot(bool fists)
 ///@ RemoteCall Server TalkTo(ident targetId)
+///@ RemoteCall Server Search(ident bodyId, int32 chest)
+///@ RemoteCall Server Take(ident bodyId, int32 chest, int32 what)
+///@ RemoteCall Server Use(int32 what)
 ///@ RemoteCall Server Chat([MaxBytes 400] string text)
 ///@ RemoteCall Client Shot(ident fromId, ident toId, bool hit, int32 damage, int32 part)
 ///@ RemoteCall Client Say(ident who, string text)
 ///@ RemoteCall Client Note(string text)
+///@ RemoteCall Client Stoop(ident who, bool chest)
+///@ RemoteCall Client Loot(ident bodyId, int32 chest, int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
+///@ RemoteCall Client Took(int32 rivets, int32 tails, int32 jackets, int32 beers, int32 rags)
 
 ///@ Enum FontType Small = 1
 ///@ Enum FontType Big = 2
@@ -56,14 +82,19 @@ const hstring FolkPid = "Townsfolk".hstr();
 const hstring FoePid = "Hostile".hstr();
 const hstring LocationPid = "DrywakeLocation".hstr();
 const hstring MapPid = "DrywakeTown".hstr();
-const int WalkSpeed = 84;
-const int RunSpeed = 200;
+// The Life After: 80 pixels a second on foot, running is twice as fast
+const int WalkSpeed = 80;
+const int RunSpeed = 160;
 const int ApMax = 1000;
 const int RunCost = 33;
 const int GunCost = 300;
 const int AimCost = 100;
 const int ReloadCost = 200;
+const int SearchCost = 100;
 const int GunRange = 13;
+const int FistRange = 1;
+// The Life After: a pause after every action that costs points, and points start to come back only after it
+const int BreakTime = 1200;
 const int MagSize = 8;
 
 timespan Ms(int value)
@@ -83,20 +114,26 @@ int HexPixY(mpos hex)
     return (hex.y - 49 + hex.x / 2) * 12 + 12;
 }
 
+// Quiet ground: the village and the yard in front of the shelter
 bool InTown(mpos hex)
 {
-    float a = float(HexPixX(hex) - 1600) / 24.0f;
-    float b = float(HexPixY(hex)) / 12.0f;
-    float u = (a + b) / 2.0f;
-    float v = (b - a) / 2.0f;
-    return u > 10.0f && u < 50.0f && v > 17.0f && v < 51.0f;
+    float x = float(HexPixX(hex)); float y = float(HexPixY(hex));
+    float a = (x - 1560.0f) / 560.0f; float b = (y - 880.0f) / 330.0f;
+    float c = (x - 760.0f) / 210.0f; float d = (y - 390.0f) / 110.0f;
+    float e = (x - 560.0f) / 220.0f; float f = (y - 670.0f) / 110.0f;
+    return a * a + b * b < 1.0f || c * c + d * d < 1.0f || e * e + f * f < 1.0f;
 }
 
+const int[] ChestX = {112, 85, 40};
+const int[] ChestY = {48, 63, 66};
+const string[] ChestName = {"trader's chest", "chest by the hut", "raider's stash"};
+
+// Where a shot goes: 0 not aimed, 1 head, 2 right arm, 3 right leg, 4 eyes, 5 left arm, 6 left leg, 7 groin, 8 body, aimed
 int PartPenalty(int part)
 {
     if (part == 1) { return 40; }
-    if (part == 2) { return 30; }
-    if (part == 3) { return 20; }
+    if (part == 2 || part == 5 || part == 7) { return 30; }
+    if (part == 3 || part == 6) { return 20; }
     if (part == 4) { return 60; }
     return 0;
 }
@@ -114,14 +151,22 @@ bool IsCrab(int look)
 
 #if SERVER
 
-const int[] FoeX = {105, 111, 103, 111, 81, 82, 77, 89, 99, 132, 137, 136, 130};
-const int[] FoeY = {112, 119, 121, 115, 104, 110, 112, 43, 47, 78, 76, 80, 81};
-const int[] FoeLook = {20, 20, 20, 21, 20, 20, 20, 20, 20, 6, 6, 6, 6};
-const int[] FolkX = {91, 75, 73, 101, 101};
-const int[] FolkY = {71, 53, 72, 62, 83};
-const string[] FolkName = {"Tobias, water warden", "Mara, the Anchor", "Lott, mechanic", "Doc Fenn", "Yuna, mapmaker"};
-int[] FoeBack = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-int Clock = 0;
+const int[] FoeX = {123, 66, 41};
+const int[] FoeY = {98, 110, 65};
+const int[] FoeLook = {20, 21, 6};
+const int[] FolkX = {88, 68, 108, 97, 89};
+const int[] FolkY = {36, 76, 51, 79, 77};
+const string[] FolkName = {"Pell, hatch keeper", "Hobb, barkeep", "Lott, trader", "Ushan, healer", "Old Teya"};
+int64[] FoeBack = {0, 0, 0};
+int64[] ChestFull = {0, 0, 0};
+int[] ChestGoods = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+int64 TickNo = 0;
+
+// Milliseconds since the server started. 64 bits, so it never wraps
+int64 T()
+{
+    return Game.FrameTime.milliseconds;
+}
 
 [[ModuleInit]]
 void InitServer()
@@ -156,11 +201,15 @@ void OnServerStart()
 
 void SpawnFoe(Map map, int slot)
 {
-    mpos hex = FreeHex(map, mpos(FoeX[slot], FoeY[slot]));
+    mpos hex;
+    if (!FreeHex(map, mpos(FoeX[slot], FoeY[slot]), hex)) {
+        FoeBack[slot] = T() + 3000;
+        return;
+    }
     Critter cr = map.AddCritter(FoePid, hex, mdir(hdir(Game.Random(0, 5))));
     int look = FoeLook[slot];
     cr.Look = look;
-    cr.Nick = look == 21 ? "Old scuttler" : (look == 20 ? "Scuttler" : "Wrecker");
+    cr.Nick = look == 21 ? "Great scorpion" : (look == 20 ? "Scorpion" : "Raider");
     cr.MaxHp = look == 21 ? 46 : (look == 20 ? 24 : 34);
     cr.Hp = cr.MaxHp;
     cr.FoeSlot = slot;
@@ -168,17 +217,34 @@ void SpawnFoe(Map map, int slot)
     FoeBack[slot] = 0;
 }
 
-mpos FreeHex(Map map, mpos hex)
+bool Taken(Map map, mpos h)
 {
-    for (int r = 0; r < 6; r++) {
-        for (int i = 0; i < (r == 0 ? 1 : 10); i++) {
-            mpos h = mpos(hex.x + (r == 0 ? 0 : Game.Random(-r, r)), hex.y + (r == 0 ? 0 : Game.Random(-r, r)));
-            if (map.IsHexValid(h) && map.IsHexMovable(h) && map.GetCrittersOnHex(h, CritterFindType::Any).length() == 0) {
-                return h;
+    Critter[] on = map.GetCrittersOnHex(h, CritterFindType::Any);
+    for (int i = 0; i < on.length(); i++) {
+        if (!on[i].Dead) { return true; }
+    }
+    return false;
+}
+
+// Nearest free hex, ring by ring. False when everything around is taken
+bool FreeHex(Map map, mpos near, mpos& hex)
+{
+    for (int r = 0; r < 12; r++) {
+        mpos[] ring = {};
+        for (int y = -r; y <= r; y++) {
+            for (int x = -r; x <= r; x++) {
+                mpos h = mpos(near.x + x, near.y + y);
+                if (map.IsHexValid(h) && Game.GetDistance(near, h) == r && map.IsHexMovable(h) && !Taken(map, h)) {
+                    ring.insertLast(h);
+                }
             }
         }
+        if (ring.length() > 0) {
+            hex = ring[Game.Random(0, ring.length() - 1)];
+            return true;
+        }
     }
-    return hex;
+    return false;
 }
 
 [[ServerRemoteCall]] [[Async]]
@@ -189,10 +255,20 @@ void EnterWorld(Player unloginedPlayer, string nick, int look)
         return;
     }
     Map map = found;
+    mpos hex;
+    if (unloginedPlayer.GetControlledCritter() != null || !FreeHex(map, mpos(91, 36), hex)) {
+        return;
+    }
+
+    // Log in first: a second or broken attempt fails here, before any figure exists.
+    // A guest session leaves no record behind.
+    unloginedPlayer.SetName("Drifter");
+    Player player = Game.LoginPlayerToTempSession(unloginedPlayer);
+
     Critter cr = Game.CreateCritter(PlayerPid, true);
     string name = nick.length() > 14 ? nick.substr(0, 14) : nick;
     cr.Nick = name.isEmpty() ? "Drifter" : name;
-    cr.Look = look < 0 || look > 5 ? 0 : look;
+    cr.Look = look < 0 || look > 6 ? 0 : look;
     cr.MaxHp = 60;
     cr.Hp = 60;
     cr.Ap = ApMax;
@@ -200,12 +276,13 @@ void EnterWorld(Player unloginedPlayer, string nick, int look)
     cr.Rivets = 24;
     cr.LookDistance = 60;
 
-    Game.Sync(array<Entity> = {unloginedPlayer, map, cr});
-    cr.TransferToMap(map, FreeHex(map, mpos(98, 76)), mdir(hdir(2)));
-
-    unloginedPlayer.SetName("Drifter");
-    Player player = Game.LoginPlayerToNewRecord(unloginedPlayer);
     Game.Sync(array<Entity> = {player, map, cr});
+    if (player.IsDestroyed) {
+        cr.MakeControllable(false);
+        Game.DestroyCritter(cr);
+        return;
+    }
+    cr.TransferToMap(map, hex, mdir(hdir(2)));
     player.SwitchCritter(cr);
     Tell(map, cr.Nick + " walks into town.");
     Game.Log("drywake_player_in " + map.GetCritters(PlayerPid, CritterFindType::Any).length());
@@ -255,7 +332,7 @@ void SayAs(Map map, Critter who, string text)
 int Pace(Critter cr, bool run)
 {
     int s = run ? RunSpeed : WalkSpeed;
-    return cr.LameUntil > Clock ? s * 55 / 100 : s;
+    return cr.LameUntil > T() ? s * 55 / 100 : s;
 }
 
 [[Event]]
@@ -271,13 +348,20 @@ EventResult OnPlayerMove(Player player, Critter cr, int& speed)
 [[Event]]
 void OnStep(Critter cr, mpos oldHex)
 {
-    if (cr.ProtoId != PlayerPid || !cr.IsMoving() || cr.MovingSpeed <= 90) {
+    if (cr.ProtoId != PlayerPid) {
         return;
     }
-    cr.RestUntil = Clock + 600;
+    // whoever walks away closes what he searched
+    cr.OpenBody = ident();
+    cr.OpenChest = 0;
+    if (!cr.IsMoving() || cr.MovingSpeed <= 90) {
+        return;
+    }
+    cr.RestUntil = T() + 600;
     int left = cr.Ap - RunCost;
-    if (left <= 0) {
-        cr.Ap = 0;
+    if (left < RunCost) {
+        // the next hex cannot be paid for in full: walk from here
+        cr.Ap = left < 0 ? 0 : left;
         cr.Winded = true;
         cr.ChangeMovingSpeed(Pace(cr, false));
     }
@@ -307,7 +391,7 @@ void ShowShot(Map map, Critter a, Critter b, bool hit, int damage, int part)
 void Attack(Player player, ident targetId, int part)
 {
     Critter? me = player.GetControlledCritter();
-    if (me == null || me.Dead || me.NextAct > Clock) {
+    if (me == null || me.Dead || me.NextAct > T() + 60) {
         return;
     }
     Map? map = me.GetMap();
@@ -318,23 +402,23 @@ void Attack(Player player, ident targetId, int part)
     if (target == null || target.Dead || target.ProtoId != FoePid) {
         return;
     }
-    int aimed = part < 0 || part > 4 ? 0 : part;
+    int aimed = part < 0 || part > 8 ? 0 : part;
     int cost = GunCost + (aimed > 0 ? AimCost : 0);
     int dist = Game.GetDistance(me.Hex, target.Hex);
     if (InTown(me.Hex)) {
-        player.ClientCall.Note("No shooting from inside the town.");
+        player.ClientCall.Note("No fighting on quiet ground. Walk out first.");
         return;
     }
-    if (dist > GunRange) {
+    if (dist > (me.Fists ? FistRange : GunRange)) {
         player.ClientCall.Note("Too far.");
         return;
     }
-    if (!ClearShot(map, me, target)) {
+    if (!me.Fists && !ClearShot(map, me, target)) {
         player.ClientCall.Note("No clear shot.");
         return;
     }
-    if (me.Mag <= 0) {
-        DoReload(player, me);
+    if (!me.Fists && me.Mag <= 0) {
+        player.ClientCall.Note("The pistol is empty.");
         return;
     }
     if (me.Ap < cost) {
@@ -345,17 +429,17 @@ void Attack(Player player, ident targetId, int part)
     me.StopMoving();
     me.SetDir(Game.GetDirection(me.Hex, target.Hex));
     me.Ap = me.Ap - cost;
-    me.Mag = me.Mag - 1;
-    me.RestUntil = Clock + 600;
-    me.NextAct = Clock + 350;
+    if (!me.Fists) { me.Mag = me.Mag - 1; }
+    me.RestUntil = T() + BreakTime;
+    me.NextAct = T() + BreakTime;
 
-    bool hit = Game.Random(1, 100) <= HitChance(dist, aimed, me.ShakyUntil > Clock);
-    int damage = hit ? Game.Random(7, 13) : 0;
+    bool hit = Game.Random(1, 100) <= HitChance(dist, aimed, me.ShakyUntil > T());
+    int damage = hit ? (me.Fists ? Game.Random(4, 7) : Game.Random(7, 13)) : 0;
     if (aimed == 1) { damage = damage * 16 / 10; }
     if (aimed == 4) { damage = damage * 24 / 10; }
     ShowShot(map, me, target, hit, damage, aimed);
-    if (hit && aimed == 3) { target.LameUntil = Clock + 9000; }
-    if (hit && aimed == 2) { target.ShakyUntil = Clock + 9000; }
+    if (hit && (aimed == 3 || aimed == 6)) { target.LameUntil = T() + 9000; }
+    if (hit && (aimed == 2 || aimed == 5)) { target.ShakyUntil = T() + 9000; }
     Wake(map, target);
     if (hit) {
         Hurt(map, target, damage, me);
@@ -375,8 +459,12 @@ void Wake(Map map, Critter foe)
 
 void Hurt(Map map, Critter who, int damage, Critter by)
 {
+    if (who.ProtoId == PlayerPid && who.Jackets > 0 && damage > 1) {
+        // a leather jacket takes the edge off
+        damage = damage > 3 ? damage - 2 : 1;
+    }
     int left = who.Hp - damage;
-    who.HurtAt = Clock;
+    who.HurtAt = T();
     who.Hp = left < 0 ? 0 : left;
     if (left > 0) {
         return;
@@ -384,29 +472,41 @@ void Hurt(Map map, Critter who, int damage, Critter by)
     who.StopMoving();
     who.Dead = true;
     if (who.ProtoId == PlayerPid) {
-        who.DownUntil = Clock + 4500;
+        who.DownUntil = T() + 4500;
+        who.OpenBody = ident();
+        who.OpenChest = 0;
         Tell(map, who.Nick + " goes down.");
         return;
     }
-    who.DownUntil = Clock + 6000;
+    // the body stays for three minutes; for the first half a minute only the one who brought it down may search it
+    who.DownUntil = T() + 180000;
+    who.Full = 1;
+    if (IsCrab(who.Look)) {
+        who.Tails = 1;
+    }
+    else {
+        who.Jackets = 1;
+        who.Rivets = Game.Random(8, 16);
+        who.Rags = Game.Random(0, 1);
+    }
+    who.Killer = by.Id;
+    who.FreeAt = T() + 30000;
     if (by.ProtoId == PlayerPid) {
-        int loot = Game.Random(3, 7);
-        by.Rivets = by.Rivets + loot;
         by.Kills = by.Kills + 1;
         Player? p = by.GetPlayer();
         if (p != null) {
-            p.ClientCall.Note(who.Nick + " is down. +" + loot + " rivets.");
+            p.ClientCall.Note(who.Nick + " is down. Search the body.");
         }
     }
 }
 
 void DoReload(Player player, Critter me)
 {
-    if (me.Dead || me.Mag >= MagSize) {
+    if (me.Dead || me.Mag >= MagSize || me.NextAct > T() + 60) {
         return;
     }
     if (me.Rivets <= 0) {
-        player.ClientCall.Note("Out of rivets. Lott in the workshop has some.");
+        player.ClientCall.Note("Out of rivets. Lott the trader has some.");
         return;
     }
     if (me.Ap < ReloadCost) {
@@ -420,9 +520,19 @@ void DoReload(Player player, Critter me)
     me.Mag = me.Mag + n;
     me.Rivets = me.Rivets - n;
     me.Ap = me.Ap - ReloadCost;
-    me.RestUntil = Clock + 600;
-    me.NextAct = Clock + 500;
+    me.RestUntil = T() + BreakTime;
+    me.NextAct = T() + BreakTime;
     player.ClientCall.Note("Reloaded.");
+}
+
+// Two slots, as in the original: the pistol and bare hands
+[[ServerRemoteCall]]
+void Slot(Player player, bool fists)
+{
+    Critter? me = player.GetControlledCritter();
+    if (me != null && !me.Dead) {
+        me.Fists = fists;
+    }
 }
 
 [[ServerRemoteCall]]
@@ -438,9 +548,10 @@ void Reload(Player player)
 void Chat(Player player, string text)
 {
     Critter? me = player.GetControlledCritter();
-    if (me == null || text.isEmpty()) {
+    if (me == null || me.Dead || text.isEmpty() || me.NextChat > T()) {
         return;
     }
+    me.NextChat = T() + 700;
     Map? map = me.GetMap();
     if (map != null) {
         SayAs(map, me, text.length() > 80 ? text.substr(0, 80) : text);
@@ -459,47 +570,212 @@ void TalkTo(Player player, ident targetId)
         return;
     }
     Critter? npc = map.GetCritter(targetId);
-    if (npc == null || npc.ProtoId != FolkPid || Game.GetDistance(me.Hex, npc.Hex) > 4) {
+    if (npc == null || npc.ProtoId != FolkPid || Game.GetDistance(me.Hex, npc.Hex) > 6) {
         return;
     }
     npc.SetDir(Game.GetDirection(npc.Hex, me.Hex));
     string line = "Good luck out there.";
     if (npc.Look == 10) {
-        line = "The still is dead. Salt ate the filters.";
+        line = me.Tails > 0 ? "A tail? Good. Means one less of them near my hatch." : "The hatch shuts at dark. Village is down the path, past the big head.";
     }
     else if (npc.Look == 11) {
-        line = "Soup with fish, or soup without. The second one costs more.";
-    }
-    else if (npc.Look == 12) {
-        if (me.Rivets < 16) {
-            me.Rivets = me.Rivets + 24;
-            line = "Take a handful of rivets. Aim for the soft bits.";
-            player.ClientCall.Note("+24 rivets.");
+        if (me.Beers >= 3) {
+            line = "Drink what you carry first.";
         }
         else {
-            line = "I fix anything except people. People I can oil.";
+            me.Beers = me.Beers + 1;
+            line = "Beer. Warm, flat, mine. On the house.";
+            player.ClientCall.Took(0, 0, 0, 1, 0);
+        }
+    }
+    else if (npc.Look == 12) {
+        if (me.Tails > 0) {
+            int n = me.Tails;
+            me.Tails = 0;
+            me.Rivets = me.Rivets + n * 20;
+            line = "Tails! Twenty rivets each.";
+            player.ClientCall.Took(n * 20, 0, 0, 0, 0);
+        }
+        else if (me.Rivets < 16) {
+            me.Rivets = me.Rivets + 24;
+            line = "Take a handful of rivets. Bring me a scorpion tail for it.";
+            player.ClientCall.Took(24, 0, 0, 0, 0);
+        }
+        else {
+            line = "I buy scorpion tails. Twenty rivets for one.";
         }
     }
     else if (npc.Look == 13) {
         if (me.Hp < me.MaxHp) {
             me.Hp = me.MaxHp;
             line = "You leak. Hold still. There.";
-            player.ClientCall.Note("Doc Fenn patched you up.");
+            player.ClientCall.Note("Ushan patched you up.");
         }
         else {
             line = "Nothing is falling off you. Rare day.";
         }
     }
     else if (npc.Look == 14) {
-        line = "Scuttlers east, by the whale. Wreckers south, by their fire.";
+        line = "The great one sleeps by the bones, east. A raider watches from the bushes, north of it.";
     }
     player.ClientCall.Say(npc.Id, line);
+}
+
+// Searching a body or a chest: next to it, kneeling. Opens a window with what is inside, the server keeps the goods
+bool Reach(Player player, Map map, Critter me, ident bodyId, int chest)
+{
+    if (chest >= 0) {
+        if (chest >= ChestX.length() || Game.GetDistance(me.Hex, mpos(ChestX[chest], ChestY[chest])) > 1) {
+            return false;
+        }
+        if (ChestFull[chest] <= T()) {
+            // refilled every four minutes
+            ChestFull[chest] = T() + 240000;
+            ChestGoods[chest * 5] = Game.Random(5, 12);
+            ChestGoods[chest * 5 + 3] = chest == 2 ? 1 : 0;
+            ChestGoods[chest * 5 + 4] = 1;
+        }
+        return true;
+    }
+    Critter? b = map.GetCritter(bodyId);
+    if (b == null || !b.Dead || b.ProtoId != FoePid || Game.GetDistance(me.Hex, b.Hex) > 1) {
+        return false;
+    }
+    if (b.FreeAt > T() && b.Killer != me.Id) {
+        player.ClientCall.Note("Not your kill. Wait half a minute.");
+        return false;
+    }
+    return true;
+}
+
+// Things may be taken only out of what was searched and not left since
+bool IsOpen(Critter me, ident bodyId, int chest)
+{
+    return chest >= 0 ? me.OpenChest == chest + 1 : (me.OpenChest == 0 && bodyId != ident() && me.OpenBody == bodyId);
+}
+
+void ShowLoot(Player player, Map map, ident bodyId, int chest)
+{
+    if (chest >= 0) {
+        int k = chest * 5;
+        player.ClientCall.Loot(ident(), chest, ChestGoods[k], ChestGoods[k + 1], ChestGoods[k + 2], ChestGoods[k + 3], ChestGoods[k + 4]);
+        return;
+    }
+    Critter? b = map.GetCritter(bodyId);
+    if (b != null) { player.ClientCall.Loot(b.Id, -1, b.Rivets, b.Tails, b.Jackets, b.Beers, b.Rags); }
+}
+
+[[ServerRemoteCall]]
+void Search(Player player, ident bodyId, int chest)
+{
+    Critter? me = player.GetControlledCritter();
+    if (me == null || me.Dead) {
+        return;
+    }
+    Map? map = me.GetMap();
+    if (map == null || (!IsOpen(me, bodyId, chest) && me.NextAct > T() + 60) || !Reach(player, map, me, bodyId, chest)) {
+        return;
+    }
+    if (IsOpen(me, bodyId, chest)) {
+        // asked twice: it is open already and paid for
+        ShowLoot(player, map, bodyId, chest);
+        return;
+    }
+    if (me.Ap < SearchCost) {
+        player.ClientCall.Note("Not enough action points.");
+        return;
+    }
+    mpos at = me.Hex;
+    if (chest >= 0) { at = mpos(ChestX[chest], ChestY[chest]); }
+    else {
+        Critter? b = map.GetCritter(bodyId);
+        if (b != null) { at = b.Hex; }
+    }
+    me.StopMoving();
+    if (me.Hex != at) { me.SetDir(Game.GetDirection(me.Hex, at)); }
+    me.Ap = me.Ap - SearchCost;
+    me.NextAct = T() + 500;
+    me.RestUntil = T() + 900;
+    Critter[] all = map.GetCritters(PlayerPid, CritterFindType::Any);
+    for (int i = 0; i < all.length(); i++) {
+        Player? p = all[i].GetPlayer();
+        if (p != null) { p.ClientCall.Stoop(me.Id, chest >= 0); }
+    }
+    me.OpenBody = chest >= 0 ? ident() : bodyId;
+    me.OpenChest = chest >= 0 ? chest + 1 : 0;
+    ShowLoot(player, map, bodyId, chest);
+}
+
+// One kind of thing out of a body or a chest, or everything with -1
+[[ServerRemoteCall]]
+void Take(Player player, ident bodyId, int chest, int what)
+{
+    Critter? me = player.GetControlledCritter();
+    if (me == null || me.Dead || what < -1 || what > 4 || !IsOpen(me, bodyId, chest)) {
+        return;
+    }
+    Map? map = me.GetMap();
+    if (map == null || !Reach(player, map, me, bodyId, chest)) {
+        return;
+    }
+    int[] n = {0, 0, 0, 0, 0};
+    if (chest >= 0) {
+        for (int i = 0; i < 5; i++) {
+            if (what >= 0 && what != i) { continue; }
+            n[i] = ChestGoods[chest * 5 + i];
+            ChestGoods[chest * 5 + i] = 0;
+        }
+    }
+    else {
+        Critter? b = map.GetCritter(bodyId);
+        if (b == null) {
+            return;
+        }
+        if (what < 0 || what == 0) { n[0] = b.Rivets; b.Rivets = 0; }
+        if (what < 0 || what == 1) { n[1] = b.Tails; b.Tails = 0; }
+        if (what < 0 || what == 2) { n[2] = b.Jackets; b.Jackets = 0; }
+        if (what < 0 || what == 3) { n[3] = b.Beers; b.Beers = 0; }
+        if (what < 0 || what == 4) { n[4] = b.Rags; b.Rags = 0; }
+        if (b.Rivets + b.Tails + b.Jackets + b.Beers + b.Rags == 0) { b.Full = 0; }
+    }
+    me.Rivets = me.Rivets + n[0];
+    me.Tails = me.Tails + n[1];
+    me.Jackets = me.Jackets + n[2];
+    me.Beers = me.Beers + n[3];
+    me.Rags = me.Rags + n[4];
+    if (n[0] + n[1] + n[2] + n[3] + n[4] > 0) { player.ClientCall.Took(n[0], n[1], n[2], n[3], n[4]); }
+    ShowLoot(player, map, bodyId, chest);
+}
+
+[[ServerRemoteCall]]
+void Use(Player player, int what)
+{
+    Critter? me = player.GetControlledCritter();
+    if (me == null || me.Dead || me.NextAct > T() + 60) {
+        return;
+    }
+    if (what == 0 && me.Beers > 0) {
+        me.Beers = me.Beers - 1;
+        me.Hp = me.Hp + 4 > me.MaxHp ? me.MaxHp : me.Hp + 4;
+        me.Ap = me.Ap + 300 > ApMax ? ApMax : me.Ap + 300;
+        me.ShakyUntil = T() + 12000;
+        player.ClientCall.Note("Beer: +3 AP, but your hands shake for a while.");
+    }
+    else if (what == 1 && me.Rags > 0 && me.Hp < me.MaxHp) {
+        me.Rags = me.Rags - 1;
+        me.Hp = me.Hp + 20 > me.MaxHp ? me.MaxHp : me.Hp + 20;
+        player.ClientCall.Note("Bandage: +20 HP.");
+    }
+    else {
+        return;
+    }
+    me.NextAct = T() + 700;
 }
 
 [[TimeEvent]]
 void Tick()
 {
-    Clock += 250;
+    TickNo++;
     Map? found = Game.GetMap(MapPid, 0);
     if (found == null) {
         return;
@@ -510,45 +786,71 @@ void Tick()
     for (int i = 0; i < people.length(); i++) {
         Critter cr = people[i];
         if (cr.Dead) {
-            if (cr.DownUntil <= Clock) {
-                cr.TransferToHex(FreeHex(map, mpos(103, 63)));
+            mpos bed;
+            if (cr.DownUntil <= T() && FreeHex(map, mpos(97, 81), bed)) {
+                cr.TransferToHex(bed);
                 cr.Dead = false;
+                cr.Winded = false;
                 cr.Hp = cr.MaxHp;
                 cr.Ap = ApMax;
             }
             continue;
         }
-        if (cr.Ap < ApMax && cr.RestUntil <= Clock) {
+        // points come back only to those who stand
+        if (cr.Ap < ApMax && cr.RestUntil <= T() && !cr.IsMoving()) {
             int ap = cr.Ap + 36;
             cr.Ap = ap > ApMax ? ApMax : ap;
             if (cr.Winded && ap >= 300) {
                 cr.Winded = false;
             }
         }
-        if (cr.Hp < cr.MaxHp && Clock - cr.HurtAt > 8000 && Clock % 1000 == 0) {
+        if (cr.Hp < cr.MaxHp && T() - cr.HurtAt > 8000 && TickNo % 4 == 0) {
             cr.Hp = cr.Hp + 1;
         }
     }
 
-    if (Clock % 500 != 0) {
+    if (TickNo % 2 != 0) {
         return;
     }
     for (int i = 0; i < FoeBack.length(); i++) {
-        if (FoeBack[i] > 0 && FoeBack[i] <= Clock) {
+        if (FoeBack[i] > 0 && FoeBack[i] <= T()) {
             SpawnFoe(map, i);
         }
     }
+    KeepApart(map);
     Critter[] foes = map.GetCritters(FoePid, CritterFindType::Any);
     for (int i = 0; i < foes.length(); i++) {
         Think(map, foes[i], people);
     }
 }
 
+// One living figure per hex: walking past each other is fine, stopping on top of each other is not
+void KeepApart(Map map)
+{
+    Critter[] all = map.GetCritters(CritterFindType::Any);
+    for (int i = 0; i < all.length(); i++) {
+        if (all[i].Dead || all[i].IsMoving() || all[i].ProtoId == FolkPid) { continue; }
+        for (int k = 0; k < all.length(); k++) {
+            if (k == i || all[k].Dead || all[k].IsMoving() || all[k].Hex != all[i].Hex || (k > i && all[k].ProtoId != FolkPid)) { continue; }
+            mpos to;
+            if (FreeHex(map, all[i].Hex, to)) {
+                all[i].MoveToHex(to, 0, WalkSpeed, null);
+            }
+            break;
+        }
+    }
+}
+
 void Think(Map map, Critter foe, Critter[] people)
 {
     if (foe.Dead) {
-        if (foe.DownUntil <= Clock) {
-            FoeBack[foe.FoeSlot] = Clock + 30000;
+        if (foe.DownUntil <= T() || (foe.Full == 0 && foe.DownUntil > T() + 20000)) {
+            if (foe.DownUntil > T()) {
+                // searched: the body lies a little longer
+                foe.DownUntil = T() + 20000;
+                return;
+            }
+            FoeBack[foe.FoeSlot] = T() + 40000;
             Game.DestroyCritter(foe);
         }
         return;
@@ -569,8 +871,8 @@ void Think(Map map, Critter foe, Critter[] people)
         }
     }
 
-    if (prey == null || Game.GetDistance(foe.Hex, home) > 26) {
-        if (foe.Mad != 0) {
+    if (prey == null || Game.GetDistance(foe.Hex, home) > 26 || InTown(foe.Hex)) {
+        if (foe.Mad != 0 || (InTown(foe.Hex) && !foe.IsMoving())) {
             foe.Mad = 0;
             foe.Hp = foe.MaxHp;
             foe.MoveToHex(home, 0, Foot(foe, false), null);
@@ -582,7 +884,10 @@ void Think(Map map, Critter foe, Critter[] people)
             foe.Mad = 1;
         }
         else if (!foe.IsMoving() && Game.Random(0, 9) == 0) {
-            foe.MoveToHex(FreeHex(map, home), 0, Foot(foe, false), null);
+            mpos to;
+            if (FreeHex(map, mpos(home.x + Game.Random(-3, 3), home.y + Game.Random(-3, 3)), to)) {
+                foe.MoveToHex(to, 0, Foot(foe, false), null);
+            }
         }
         return;
     }
@@ -595,13 +900,13 @@ void Think(Map map, Critter foe, Critter[] people)
     if (foe.IsMoving()) {
         foe.StopMoving();
     }
-    if (foe.NextAct > Clock) {
+    if (foe.NextAct > T()) {
         return;
     }
     foe.SetDir(Game.GetDirection(foe.Hex, prey.Hex));
-    foe.NextAct = Clock + (crab ? 1500 : Game.Random(2600, 4000));
+    foe.NextAct = T() + (crab ? 1500 : Game.Random(2600, 4000));
     int odds = crab ? 72 : 70 - best * 4 - (prey.IsMoving() ? 18 : 0);
-    if (foe.ShakyUntil > Clock) {
+    if (foe.ShakyUntil > T()) {
         odds = odds / 2;
     }
     bool hit = Game.Random(1, 100) <= (odds < 10 ? 10 : odds);
@@ -614,8 +919,9 @@ void Think(Map map, Critter foe, Critter[] people)
 
 int Foot(Critter foe, bool chase)
 {
-    int s = chase ? (foe.Look == 21 ? 125 : 150) : 70;
-    return foe.LameUntil > Clock ? s / 2 : s;
+    // The Life After: great scorpion 40, small one 60, people 80 and twice that at a run
+    int s = foe.Look == 21 ? 40 : (foe.Look == 20 ? 60 : (chase ? RunSpeed : WalkSpeed));
+    return foe.LameUntil > T() ? s / 2 : s;
 }
 
 #endif
