@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drywake: библиотека кадров</title><style>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drywake: библиотека компонентов</title><style>
 :root{--bg:#f3ede1;--fg:#2b241c;--mut:#6d6152;--line:#cfc2aa;--stage:#a8916c;--acc:#a3431f;--on:#2b241c;--onf:#f3ede1;--good:#4c6b2c}
 @media(prefers-color-scheme:dark){:root{--bg:#1d1915;--fg:#ece2d0;--mut:#a89a85;--line:#453b30;--stage:#8a7655;--acc:#e08a5e;--on:#ece2d0;--onf:#1d1915;--good:#a9c77f}}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
@@ -9,12 +9,13 @@ button:hover,.file:hover{border-color:var(--acc)}button[aria-pressed=true]{backg
 .file{display:inline-flex;align-items:center;border-color:var(--acc)}.file input{position:absolute;opacity:0;width:1px;height:1px}
 .num{font-variant-numeric:tabular-nums;color:var(--mut)}.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{padding:4px;width:92px;line-height:1.2;font-size:13px}.pick canvas{display:block;width:100%;height:78px;object-fit:contain;image-rendering:pixelated;background:var(--stage)}.pick span{display:block;padding:3px 0 1px;overflow-wrap:anywhere}
 #need{margin-top:48px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:680px}th{text-align:left;color:var(--mut);font-weight:600;font-size:14px}th,td{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:middle}td button{border:0;padding:4px 0;color:var(--acc);text-align:left;text-decoration:underline;text-underline-offset:3px}
-#g{margin-top:44px}#gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#gg figure{margin:0;background:var(--stage);height:140px;display:flex;align-items:center;justify-content:center;padding:6px}#gg canvas{max-width:100%;max-height:100%;image-rendering:pixelated}#stage{display:block;width:100%;height:auto;background:var(--stage);image-rendering:pixelated;margin-top:18px}
-.cap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px;margin:10px 0 4px}.cap p{margin:0}.cap b{font-weight:600}
-.sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}section{margin-top:40px}.ok{color:var(--good)}.bad{color:var(--acc)}td.n{font-variant-numeric:tabular-nums}tr[aria-current=true] td{background:color-mix(in srgb,var(--stage) 28%,transparent)}</style></head><body><main>
-<h1>Библиотека кадров Drywake</h1><small>Обновил Codex · <time datetime="2026-12-24T01:52:35Z">Thu 24 Dec 01:52 UTC</time></small><details><summary>Завершённые задачи · 10</summary><ol><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/issues/2" target="_blank" rel="noopener">Убраны подписи на полу и вводный текст ↗</a></li><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/issues/2" target="_blank" rel="noopener">Фигуры выровнены по гексам ↗</a></li><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/pull/3" target="_blank" rel="noopener">Автозагрузка двух наборов графики ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/a8cd9a3" target="_blank" rel="noopener">Курсор в полном экране ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Справка по клавишам и обработка архивов ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Откат установки ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Обыск с соседнего гекса ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Прицельный выстрел ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Восстановление очков действия ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Пустой магазин без автоперезарядки ↗</a></li></ol></details>
-<canvas id="stage" role="img" aria-label="Наш персонаж и оригинал рядом"></canvas>
+#g{margin-top:44px}#gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#gg figure{margin:0;background:var(--stage);height:140px;display:flex;align-items:center;justify-content:center;padding:6px}#gg canvas{max-width:100%;max-height:100%;image-rendering:pixelated}#stage{touch-action:manipulation;display:block;width:100%;height:auto;background:var(--stage);image-rendering:pixelated;scroll-margin-top:120px}
+.cap{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin:18px 0 10px}.cap p{margin:0;min-width:0;display:grid;grid-row:span 2;grid-template-rows:subgrid}.cap b,.cap span{display:block;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.cap b{font-weight:600;font-size:16px;color:var(--fg)}
+#walkPanel{margin-bottom:10px;font-size:14px}#walkPanel .m{font-size:13px}#pp{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:88px}#fr{margin-left:auto;text-align:right}main>small,.cap p{font-size:13px;color:color-mix(in srgb,var(--fg) 60%,transparent)}.row{gap:3px}.row button,.row select,.row .file{font-size:13px;padding:3px 6px;min-height:30px}#fr{font-size:13px}#pp{min-width:72px}@media(pointer:coarse){.row button,.row select,.row .file{min-height:38px}}.sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}section{margin-top:40px}.ok{color:var(--good)}.bad{color:var(--acc)}td.n{font-variant-numeric:tabular-nums}tr[aria-current=true] td{background:color-mix(in srgb,var(--stage) 28%,transparent)}</style></head><body><main>
+<h1>Библиотека компонентов</h1><small>Обновил Claude · <time datetime="2026-12-24T02:39:54Z">Thu 24 Dec 02:39 UTC</time></small><details><summary>Завершённые задачи · 10</summary><ol><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/pull/6" target="_blank" rel="noopener">Левая фигура ходит и бегает по клику ↗</a></li><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/issues/2" target="_blank" rel="noopener">Убраны подписи на полу и вводный текст ↗</a></li><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/issues/2" target="_blank" rel="noopener">Фигуры выровнены по гексам ↗</a></li><li>Codex · <a href="https://github.com/zabor31yt-stack/drywake/pull/3" target="_blank" rel="noopener">Автозагрузка двух наборов графики ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/a8cd9a3" target="_blank" rel="noopener">Курсор в полном экране ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Справка по клавишам и обработка архивов ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Откат установки ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Обыск с соседнего гекса ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Прицельный выстрел ↗</a></li><li>Claude · <a href="https://github.com/zabor31yt-stack/drywake/commit/b48a430" target="_blank" rel="noopener">Восстановление очков действия ↗</a></li></ol></details>
 <div class="cap"><p id="c1"></p><p id="c2"></p></div>
+<div id="walkPanel"><div class="row"><strong>Левая фигура</strong><button id="homeHex" disabled>Сброс позиции</button><button id="hexGrid" aria-pressed="true">Сетка</button><span style="min-width:110px;min-height:1.5em" id="walkState" role="status"></span></div><span class="m">Клик — идти · Двойной клик или Shift + клик — бежать. У скорпионов только ходьба.</span></div>
+<canvas id="stage" role="img" aria-label="Наш персонаж и оригинал рядом"></canvas>
 <div class="row"><button id="pp">Стоп</button><button id="p1">← кадр</button><button id="p2">кадр →</button><button id="tn">Повернуть</button><span class="num" id="fr"></span></div>
 <div class="row"><span class="row" id="vw" style="margin:0"></span><span class="sep"></span><span class="row" id="zm" style="margin:0"></span></div>
 <h3>Движение</h3><div class="row" id="mv"></div>
@@ -24,6 +25,7 @@ button:hover,.file:hover{border-color:var(--acc)}button[aria-pressed=true]{backg
 <section><h2>Движения для MVP</h2><p class="m">Только то, что уже нужно в игре. Число кадров взято из файлов оригинала.</p><div class="tw"><table><thead><tr><th>Движение</th><th>У нас</th><th>В оригинале</th><th>Сравнение</th><th>Зачем в игре</th></tr></thead><tbody id="tb"></tbody></table></div></section>
 <section><h2>Масштаб</h2><p class="m">Рост × ширина в точках, когда персонаж стоит. Среднее по шести сторонам.</p><div class="tw"><table><thead><tr><th>Наш</th><th>Оригинал</th><th>У нас</th><th>В оригинале</th><th>Сравнение</th></tr></thead><tbody id="sz"></tbody></table></div></section>
 <section id="cur"><h2>Курсоры</h2><p class="m">Слева наш, справа оригинал из fo_art.zip. Наведи мышь на поле «Проверить», чтобы увидеть курсор в деле.</p><div class="tw"><table><thead><tr><th>Состояние</th><th>Наш</th><th>Оригинал</th><th>Когда появляется</th><th>Проверить</th></tr></thead><tbody id="ct"></tbody></table></div></section>
+<section id="ctl"><h2>Управление</h2><p class="m">Мышь, Shift и Alt. Проверено по коду Drywake и The Life After.</p><div class="tw"><table><thead><tr><th>Что нажать</th><th>В Drywake</th><th>В The Life After</th></tr></thead><tbody id="cl"></tbody></table></div></section>
 <section id="keys"><h2>Горячие клавиши</h2><p class="m">Описание взято из справки The Life After. Рядом видно, работает ли клавиша в коде Цвета и есть ли она у нас.</p><div class="tw"><table><thead><tr><th>Клавиша</th><th>Что делает по справке</th><th>В коде Цвета</th><th>В Drywake</th></tr></thead><tbody id="kt"></tbody></table></div></section>
 <section id="snd"><h2>Звуки</h2><p class="m" id="sm">Нужен файл fo_sound.zip: добавь его кнопкой «Добавить архивы» вверху.</p><div id="sw" hidden><div class="tw"><table><thead><tr><th>Что происходит</th><th>Послушать</th></tr></thead><tbody id="sg"></tbody></table></div><h3>Все звуки из архива</h3><div class="row"><input id="sf" type="search" placeholder="Имя файла, например wind" aria-label="Найти звук" style="font:inherit;padding:6px 11px;min-height:38px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:4px"><span class="m" id="sc"></span></div><div class="row" id="sl"></div></div></section>
 <section id="g" hidden><h2>Мир: стены, дома, предметы</h2><div class="row" id="gr"></div><div id="gg"></div></section></main><script>__CURSORS__</script><script>__SOUND__</script><script>
@@ -72,46 +74,177 @@ async function origSet(o,m,walk){let a=m[1].find(a=>db[o]?.[a]);if(!a&&m[1][0]==
  q.draw=(g,d,i)=>{const L=q.dirs[d],f=L[i],k=d+'.'+i;if(!pic[k]){const c=el('canvas',{width:f.w,height:f.h}),x=c.getContext('2d'),im=x.createImageData(f.w,f.h);for(let j=0;j<f.w*f.h;j++){const u=q.px[f.p+j];if(u){im.data.set(PAL.subarray(u*4,u*4+3),j*4);im.data[j*4+3]=255}}x.putImageData(im,0,0);pic[k]=c}
   let x=f.x,y=f.y;if(walk){const z=L[L.length-1];x-=z.x*(i+1)/L.length;y-=z.y*(i+1)/L.length}g.drawImage(pic[k],Math.round(x-f.w/2),Math.round(y-f.h+5))};return q}
 const cv=$('stage'),still=()=>[ORIG[orig],cur];
+// Coordinates are relative to the left figure's initial hex.
+const steps=[[16,-12],[32,0],[16,12],[-16,12],[-32,0],[-16,-12]]
+let priorClick=null
+let stageBox,actor=null,goal=null,grid=true
+function resetWalk(){
+ priorClick=actor=goal=null
+ $('walkState').textContent=''
+ $('homeHex').disabled=true
+}
+function route(from,to){
+ const q=[{x:from.x,y:from.y,path:[]}],seen=new Set()
+ for(const p of q){
+  const key=p.x+','+p.y
+  if(seen.has(key))continue
+  seen.add(key)
+  if(p.x===to.x&&p.y===to.y)return p.path
+  steps.forEach(([dx,dy],d)=>{
+   const x=p.x+dx,y=p.y+dy
+   if(stageBox.cells.has(x+','+y))q.push({x,y,path:[...p.path,{x,y,d}]})
+  })
+ }
+ return []
+}
+function stagePoint(e){
+ if(!stageBox||view!=='side'||!own)return null
+ const {width,height,left,top}=cv.getBoundingClientRect(),{k,gap,cells}=stageBox
+ const x=(e.clientX-left-width/2)/k+gap,y=(e.clientY-top-height)/k+26
+ // Use the actual hex outline so clicks outside the walkable band never snap to a nearby tile.
+ const row=Math.round(y/12)
+ for(let r=row-1;r<=row+1;r++){
+  const phase=(r&1)*16
+  const hx=Math.round((x-phase)/32)*32+phase,hy=r*12,dx=Math.abs(x-hx)
+  if(dx<=16&&Math.abs(y-hy)<=8-dx/4){
+   const cell=cells.get(hx+','+hy)
+   return cell||{x:hx,y:hy,blocked:true}
+  }
+ }
+ return null
+}
+cv.onpointermove=e=>{goal=stagePoint(e);paint()}
+cv.onpointerleave=()=>{goal=null;paint()}
+cv.onclick=async e=>{
+ const target=stagePoint(e)
+ if(!target||target.blocked){priorClick=null;return}
+ const twice=priorClick?.target===target&&e.timeStamp-priorClick.time<500
+ priorClick=twice?null:{target,time:e.timeStamp}
+ const key=tok,model=cur
+ const m=(e.shiftKey||twice)&&!model.bug?2:1
+ const [idle,motion]=await Promise.all([ourSet(model,0),ourSet(model,m)])
+ if(key!==tok||!motion||!idle)return
+ const a=actor??={x:0,y:0,d:dir,elapsed:0,path:[],idle,clock:0}
+ // Finish the current step when the destination changes.
+ const first=a.path[0],path=route(first||a,target)
+ if(!first&&!path.length){if(!a.motion)resetWalk();paint();return}
+ a.path=first?[first,...path]:path
+ if(first)a.elapsed/=a.step
+ const meta=ORIG[model.o]?.mv[m]
+ a.motion=motion;a.m=m;a.period=Math.floor(1000/(meta?.[1]||10))*(meta?.[0]||motion.n)
+ a.step=a.period/(m===2?4:2)
+ if(first)a.elapsed*=a.step
+ a.d=a.path[0].d;a.clock=0
+ $('homeHex').disabled=false
+ $('walkState').textContent=m===2?'Бег':model.bug&&e.shiftKey?'Ходьба':'Ходьба'
+ pause(true);paint()
+}
+function advanceWalk(ms){
+ const a=actor
+ if(!a)return
+ a.clock+=ms
+ if(!a.path.length)return
+ a.elapsed+=ms
+ while(a.path.length&&a.elapsed>=a.step){
+  const p=a.path.shift()
+  a.x=p.x;a.y=p.y;a.elapsed-=a.step
+  if(a.path.length)a.d=a.path[0].d
+  else{a.elapsed=a.clock=0;$('walkState').textContent='На месте'}
+ }
+}
+function drawActor(g,gap){
+ const a=actor,next=a.path[0],u=next?a.elapsed/a.step:0
+ const set=next?a.motion:a.idle
+ const period=next?a.period:Math.floor(1000/(ORIG[cur.o]?.mv[0]?.[1]||10))*set.n
+ g.save()
+ g.translate(-gap+a.x+(next?next.x-a.x:0)*u,a.y+(next?next.y-a.y:0)*u)
+ set.draw(g,a.d,Math.floor(a.clock%period*set.n/period))
+ g.restore()
+}
+$('homeHex').onclick=()=>{resetWalk();paint()}
+$('hexGrid').onclick=()=>{grid=!grid;$('hexGrid').setAttribute('aria-pressed',grid);paint()}
+
 function paint(){const wide=cv.clientWidth||800,k=Math.max(1,Math.min(zoom,wide/(view==='side'?230:130))),big=cur.bug&&cur.id==='sbig',H=Math.round((big?150:118)*k),dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(wide*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(wide*dpr);cv.height=Math.round(H*dpr)}
  const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.setTransform(dpr*k,0,0,dpr*k,cv.width/2,cv.height-dpr*k*26);g.imageSmoothingEnabled=false;
- const W=wide/k/2,phase=view==='side'&&!big?16:0;g.strokeStyle='rgba(43,36,28,.22)';g.lineWidth=.5;const cx=Math.ceil(W/32)+1;for(let r=-10;r<4;r++)for(let c=-cx;c<=cx;c++){const x=c*32+(r&1)*16+phase,y=r*12;g.beginPath();g.moveTo(x,y-8);g.lineTo(x+16,y-4);g.lineTo(x+16,y+4);g.moveTo(x,y-8);g.lineTo(x-16,y-4);g.lineTo(x-16,y+4);g.stroke()}
- const o=ORIG[orig],side=view==='side',gap=big?64:48;
+ const W=wide/k/2,side=view==='side',gap=side?(big?64:48):0;
+ $('walkPanel').hidden=!side
+ cv.style.cursor=side?'crosshair':'default'
+ if(side){
+  if(!stageBox||stageBox.W!==W||stageBox.gap!==gap||stageBox.k!==k){
+   const cells=new Map()
+   for(let y=-24;y<=12;y+=12)for(let x=(Math.floor((-W+gap)/32)-1)*32+(y%24?16:0);x-gap<=W-16;x+=32){
+    if(x-gap>=-W+16&&(Math.abs(x-gap*2)>= (big?48:32)||y===-24))cells.set(x+','+y,{x,y})
+   }
+   stageBox={W,k,gap,cells}
+   resetWalk()
+  }
+  if(goal){
+   g.fillStyle='rgba(255,238,174,.47)';g.beginPath()
+   for(const [dx,dy] of [[0,-8],[16,-4],[16,4],[0,8],[-16,4],[-16,-4]])g.lineTo(goal.x-gap+dx,goal.y+dy)
+   g.fill()
+  }
+ }
+ const phase=gap%32;g.strokeStyle='rgba(43,36,28,.22)';g.lineWidth=.5;const cx=Math.ceil(W/32)+1;if(grid||!side)for(let r=-10;r<4;r++)for(let c=-cx;c<=cx;c++){const x=c*32+(r&1)*16+phase,y=r*12;g.beginPath();g.moveTo(x,y-8);g.lineTo(x+16,y-4);g.lineTo(x+16,y+4);g.moveTo(x,y-8);g.lineTo(x-16,y-4);g.lineTo(x-16,y+4);g.stroke()}
+ const o=ORIG[orig];
  const put=(set,x,a)=>{if(!set)return;g.save();g.translate(x,0);g.globalAlpha=a;const i=run||set===own?t%set.n:Math.min(set.n-1,t%set.n);set.draw(g,dir,own&&ori&&set!==own&&set.n!==own.n?Math.floor((t%own.n)*set.n/own.n):i);g.restore()};
  const line=(h,x0,x1,c)=>{g.strokeStyle=c;g.lineWidth=.6;g.setLineDash([3,2]);g.beginPath();g.moveTo(x0,-h+5);g.lineTo(x1,-h+5);g.stroke();g.setLineDash([])};
  if(o)line(o.h,-W,W,'rgba(40,70,120,.8)');
- if(view==='side'){put(own,-gap,1);put(ori,gap,1)}else if(view==='over'){put(own,0,1);put(ori,0,.55)}else if(view==='ours')put(own,0,1);else put(ori,0,1);
+ if(view==='side'){if(actor)drawActor(g,gap);else put(own,-gap,1);put(ori,gap,1)}else if(view==='over'){put(own,0,1);put(ori,0,.55)}else if(view==='ours')put(own,0,1);else put(ori,0,1);
+ if(side&&goal?.blocked){
+  g.save()
+  g.translate(Math.max(-W+6,Math.min(W-6,goal.x-gap)),Math.max(32-H/k,Math.min(20,goal.y)))
+  g.beginPath();g.moveTo(-5,-4);g.lineTo(5,4);g.moveTo(-5,4);g.lineTo(5,-4)
+  g.strokeStyle='#381815';g.lineWidth=3;g.stroke()
+  g.strokeStyle='#ff6849';g.lineWidth=1.5;g.stroke();g.restore()
+ }
  g.setTransform(dpr,0,0,dpr,0,0);g.font='600 13px system-ui,sans-serif';g.fillStyle='#2b241c';g.textAlign='center';
-
  $('fr').textContent=own?`Кадр ${t%own.n+1} из ${own.n}`+(ori&&ori.n!==own.n?`, в оригинале ${ori.n}`:'')+`, сторона ${dir+1} из 6`:''}
 const word=(a,b)=>{const d=Math.round((a/b-1)*100);return Math.abs(d)<=5?'<span class="ok">совпадает</span>':`<span class="bad">${d>0?'+':''}${d}%</span>`};
 function caps(){const m=mvs(cur)[mv],o=ORIG[orig],om=o?.mv[mv],same=om&&om[0]===cur.n[mv];
- $('c1').innerHTML=`<b>Наш: ${cur.name}</b><br>${m[0]}: ${cur.n[mv]||'нет'} ${cur.n[mv]?'кадров':''}. Рост ${cur.sh}, ширина ${cur.sw}.`;
- $('c2').innerHTML=`<b>Оригинал: ${name[orig]?.[1]||orig}</b><br>${ori?ori.n+' кадров, файл '+ori.file:om?om[0]+' кадров':'такого движения нет в файлах'}.${o?` Рост ${o.h}, ширина ${o.w}.`:''}`}
-async function show(){const me=++tok,M=mvs(cur);if(mv>=M.length)mv=1;chips($('mv'),M.map((m,i)=>[i,m[0]]),mv,k=>{mv=k;t=0;show()});
+ $('c1').innerHTML=`<b>Наш: ${cur.name}</b><span>${m[0]}: ${cur.n[mv]||'нет'} ${cur.n[mv]?'кадров':''}. Рост ${cur.sh}, ширина ${cur.sw}.</span>`;
+ $('c2').innerHTML=`<b>Оригинал: ${name[orig]?.[1]||orig}</b><span>${ori?ori.n+' кадров, файл '+ori.file:om?om[0]+' кадров':'такого движения нет в файлах'}.${o?` Рост ${o.h}, ширина ${o.w}.`:''}</span>`}
+async function show(){resetWalk();const me=++tok,M=mvs(cur);if(mv>=M.length)mv=1;chips($('mv'),M.map((m,i)=>[i,m[0]]),mv,k=>{mv=k;t=0;show()});
  chips($('vw'),[['side','Рядом'],['over','Поверх'],['ours','Наш'],['orig','Оригинал']],view,k=>{view=k;show()});chips($('zm'),[[2,'×2'],[3,'×3'],[4,'×4']],zoom,k=>{zoom=k;show()});
  for(const b of $('pk').children)b.setAttribute('aria-pressed',b.dataset.i===cur.id);
  let a=null,b=null;try{a=await ourSet(cur,mv)}catch{}try{b=await origSet(orig,M[mv],mv===1||(mv===2&&!cur.bug))}catch(x){if(me===tok)$('st').textContent='Оригинал не открылся: '+x.message+'.'}if(me!==tok)return;own=a;ori=b;caps();table();paint()}
-function table(){const tb=$('tb');tb.textContent='';const M=mvs(cur),o=ORIG[orig];M.forEach((m,i)=>{const tr=el('tr',{},tb);tr.setAttribute('aria-current',i===mv);const b=el('button',{textContent:m[0]},el('td',{},tr));b.onclick=()=>{mv=i;t=0;show();cv.scrollIntoView({block:'nearest',behavior:'smooth'})};const n=cur.n[i],q=o?.mv[i]?.[0];el('td',{className:'n',textContent:n||'нет'},tr);el('td',{className:'n',textContent:q||'нет файла'},tr);el('td',{innerHTML:!n||!q?'':n===q?'<span class="ok">совпадает</span>':Math.abs(n-q)===1?'разница в 1 кадр':'<span class="bad">отличается</span>'},tr);el('td',{textContent:m[2]},tr)})}
+function table(){const tb=$('tb');tb.textContent='';const M=mvs(cur),o=ORIG[orig];M.forEach((m,i)=>{const tr=el('tr',{},tb);tr.setAttribute('aria-current',i===mv);const b=el('button',{textContent:m[0]},el('td',{},tr));b.onclick=()=>{mv=i;t=0;show();cv.scrollIntoView({block:'nearest',behavior:'smooth'})};const n=cur.n[i],q=o?.mv[i]?.[0];el('td',{className:'n',textContent:n||'нет'},tr);el('td',{className:'n',textContent:q||'нет файла'},tr);el('td',{innerHTML:!n||!q?'':n===q?'<span class="ok">совпадает</span>':Math.abs(n-q)===1?(n>q?'у нас на 1 кадр больше':'у нас на 1 кадр меньше'):'<span class="bad">отличается</span>'},tr);el('td',{textContent:m[2]},tr)})}
 function sizes(){const tb=$('sz');tb.textContent='';for(const c of CH){const o=ORIG[c.o],tr=el('tr',{},tb),b=el('button',{textContent:c.name},el('td',{},tr));b.onclick=()=>{pick(c)};el('td',{textContent:name[c.o]?.[1]||c.o},tr);el('td',{className:'n',textContent:c.sh+' × '+c.sw},tr);el('td',{className:'n',textContent:o.h+' × '+o.w},tr);el('td',{innerHTML:'рост '+word(c.sh,o.h)},tr)}}
 function origs(){const s=$('or');s.textContent='';const have=Object.keys(db),L=have.length?have:Object.keys(ORIG);for(const k in WHO){const N=Object.keys(WHO[k][1]).filter(n=>L.includes(n));if(!N.length)continue;const g=el('optgroup',{label:WHO[k][0]},s);N.forEach(n=>el('option',{value:n,textContent:WHO[k][1][n]},g))}if(![...s.options].some(o=>o.value===orig))el('option',{value:orig,textContent:name[orig]?.[1]||orig},s);s.value=orig}
 function pick(c){cur=c;orig=c.o;t=0;origs();show();cv.scrollIntoView({block:'nearest',behavior:'smooth'})}
 for(const c of CH){const b=el('button',{},$('pk'));b.dataset.i=c.id;const k=el('canvas',{width:c.w,height:c.h},b);el('span',{textContent:c.name},b);load(`art/${c.id}.webp`).then(im=>k.getContext('2d').drawImage(im,0,2*c.h,c.w,c.h,0,0,c.w,c.h)).catch(()=>{});b.onclick=()=>pick(c)}
 $('or').onchange=e=>{orig=e.target.value;t=0;show()};
-const pause=v=>{run=v;$('pp').textContent=v?'Стоп':'Пуск'};pause(run);$('pp').onclick=()=>pause(!run);$('p1').onclick=()=>{pause(false);t=(t+((own?.n||1)-1))%(own?.n||1);paint()};$('p2').onclick=()=>{pause(false);t++;paint()};$('tn').onclick=()=>{dir=(dir+1)%6;paint()};
-let last=0;const tick=n=>{const fps=ori?.fps||ORIG[orig]?.mv[mv]?.[1]||10;if(run&&own&&n-last>1000/fps){last=n;t++;paint()}requestAnimationFrame(tick)};requestAnimationFrame(tick);addEventListener('resize',paint);
+const pause=v=>{run=v;$('pp').innerHTML=`<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="${v?'M2.5 2.5h11v11h-11z':'M3.5 1.5v13L14 8z'}"/></svg>${v?'Стоп':'Пуск'}`};pause(run);$('pp').onclick=()=>pause(!run);$('p1').onclick=()=>{pause(false);t=(t+((own?.n||1)-1))%(own?.n||1);paint()};$('p2').onclick=()=>{pause(false);t++;paint()};$('tn').onclick=()=>{resetWalk();dir=(dir+1)%6;paint()};
+let last=0,frameMs=0
+const tick=n=>{
+ const dt=last?Math.min(n-last,100):0;last=n
+ if(run&&own&&!document.hidden){
+  const period=Math.max(1,Math.floor(1000/(ori?.fps||ORIG[orig]?.mv[mv]?.[1]||10)))
+  frameMs+=dt
+  const count=Math.floor(frameMs/period)
+  t+=count;frameMs-=count*period
+  advanceWalk(dt)
+  if(count||actor)paint()
+ }
+ requestAnimationFrame(tick)
+};requestAnimationFrame(tick);addEventListener('resize',paint);
 /* cursors */
 const CU=[[1,'Обычный','С него начинается игра. Клик по земле: идти. Сам находит, что можно сделать'],[2,'Говорить','Над жителем'],[3,'Обыскать','Над убитым врагом и сундуком, при любом курсоре, сразу после боя'],[4,'Осмотреть','Над живым врагом: имя и здоровье'],[5,'Атака','Клавиша A или 3, враг не под курсором. Esc возвращает обычный'],[6,'Атака, цель есть','Над врагом. Рядом шанс попасть в процентах'],[8,'Карта едет','У края экрана, восемь сторон']];
-async function cursors(){const tb=$('ct');tb.textContent='';const pics={};for(const L of Object.values(DWCur.FILES))for(const n of L)if(!pics[n]){const e=world.find(e=>e.name.endsWith('intrface/'+n+'.frm')||e.name.endsWith('intrface\\'+n+'.frm'));if(e)try{pics[n]=raw(await read(e.file,e))}catch{}}
+/* cursors of the original that the game does not have yet: files of fo_art.zip */
+const MORE=[['Край карты',['scrnx','scrnex','screx','scrsex','scrsx','scrswx','scrwx','scrnwx'],'Мышь у края экрана, но карта дальше не едет. Восемь сторон'],['Рука',['hand'],'Над вещами в окнах: взять и перетащить'],['Предмет или навык',['crossuse'],'Выбрать, к чему применить: аптечку, отмычку, ремонт'],['Ожидание',['wait2'],'Игра занята, надо подождать'],['Меню действий',['rotaten','pushn','skilln','invenn','unloadn','dropn','canceln'],'Держать левую кнопку на цели: повернуться, толкнуть, навык, инвентарь, разрядить, бросить, отмена']];
+async function cursors(){const tb=$('ct');tb.textContent='';const pics={};for(const L of[...Object.values(DWCur.FILES),...MORE.map(m=>m[1])])for(const n of L)if(!pics[n]){const e=world.find(e=>e.name.endsWith('intrface/'+n+'.frm')||e.name.endsWith('intrface\\'+n+'.frm'));if(e)try{pics[n]=raw(await read(e.file,e))}catch{}}
  const cell=(tr,o)=>{const td=el('td',{},tr);if(!o){td.textContent='нужен fo_art.zip';td.className='m';return}o.c.style.cssText=`width:${o.w}px;height:${o.h}px;display:block;box-sizing:content-box;background:var(--stage);padding:8px;border-radius:4px`;td.append(o.c)};
- const hex=tr=>{for(const o of[1,0]){const c=el('canvas',{width:104,height:64}),g=c.getContext('2d');g.scale(2,2);if(o){g.strokeStyle='#f3e6cc';g.lineWidth=1.5;g.beginPath();[[26,8],[42,12],[42,20],[26,24],[10,20],[10,12]].forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));g.closePath();g.stroke()}else{if(!pics.msef000)return cell(tr,null);g.imageSmoothingEnabled=false;g.drawImage(pics.msef000,10,8)}cell(tr,{c,w:52,h:32})}};
+ const hex=(tr,bad)=>{for(const o of[1,0]){const c=el('canvas',{width:104,height:64}),g=c.getContext('2d');g.scale(2,2);if(o){g.strokeStyle=bad?'#c9442a':'#f3e6cc';g.lineWidth=1.5;g.beginPath();[[26,8],[42,12],[42,20],[26,24],[10,20],[10,12]].forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));g.closePath();g.stroke()}else{if(!pics.msef000)return cell(tr,null);g.imageSmoothingEnabled=false;g.drawImage(pics.msef000,10,8)}if(bad){g.strokeStyle='#d8482b';g.lineWidth=2.4;g.beginPath();g.moveTo(20,13);g.lineTo(32,19);g.moveTo(20,19);g.lineTo(32,13);g.stroke()}cell(tr,{c,w:52,h:32})}};
  const h0=world.find(e=>/intrface[\\/]msef000\.frm$/.test(e.name));if(h0)try{pics.msef000=raw(await read(h0.file,h0))}catch{}
- for(const[id,n,w]of[...CU.slice(0,1),[0,'Идти','Клавиша 2 или правая кнопка. Указателя нет, только гекс на земле. Крестик, если пройти нельзя'],...CU.slice(1)]){const tr=el('tr',{},tb);el('td',{textContent:n},tr);if(!id)hex(tr);else{cell(tr,DWCur.ours(id,2));cell(tr,DWCur.theirs(id,2,n=>pics[n]||null))}el('td',{textContent:w},tr);const t=el('td',{},tr);if(id)for(const own of[1,0]){const o=own?DWCur.ours(id,1):DWCur.theirs(id,1,n=>pics[n]||null);if(!o)continue;const d=el('span',{textContent:own?'наш':'оригинал'},t);d.style.cssText=`display:inline-block;padding:9px 12px;margin:2px 6px 2px 0;background:var(--stage);color:#2b241c;border-radius:4px;cursor:url("${o.c.toDataURL()}") ${o.x} ${o.y}, default`}}}
+ for(const[id,n,w]of[...CU.slice(0,1),[0,'Идти','Клавиша 2 или правая кнопка. Указателя нет, только гекс на земле'],[-1,'Сюда нельзя','То же, но пройти нельзя: стена, предмет, занятый гекс. Крестик в колонке «Оригинал» нарисован на этой странице'],...CU.slice(1)]){const tr=el('tr',{},tb);el('td',{textContent:n},tr);if(id<1)hex(tr,id<0);else{cell(tr,DWCur.ours(id,2));cell(tr,DWCur.theirs(id,2,n=>pics[n]||null))}el('td',{textContent:w},tr);const t=el('td',{},tr);if(id>0)for(const own of[1,0]){const o=own?DWCur.ours(id,1):DWCur.theirs(id,1,n=>pics[n]||null);if(!o)continue;const d=el('span',{textContent:own?'наш':'оригинал'},t);d.style.cssText=`display:inline-block;padding:9px 12px;margin:2px 6px 2px 0;background:var(--stage);color:#2b241c;border-radius:4px;cursor:url("${o.c.toDataURL()}") ${o.x} ${o.y}, default`}}
+ for(const[n,F,w]of MORE){const tr=el('tr',{},tb);el('td',{textContent:n},tr);el('td',{textContent:'пока нет',className:'bad'},tr);const have=F.filter(f=>pics[f]);if(!have.length)cell(tr,null);else{const box=el('div',{className:'row'},el('td',{},tr));box.style.cssText='margin:0;padding:8px;background:var(--stage);border-radius:4px;width:max-content;max-width:216px';for(const f of have){const p=pics[f],c=el('canvas',{width:p.width,height:p.height},box);c.getContext('2d').drawImage(p,0,0)}}el('td',{textContent:w},tr);const t=el('td',{},tr);if(F.length===1&&have.length){const p=pics[F[0]],mid=F[0]==='crossuse',d=el('span',{textContent:'оригинал'},t);d.style.cssText=`display:inline-block;padding:9px 12px;margin:2px 0;background:var(--stage);color:#2b241c;border-radius:4px;cursor:url("${p.toDataURL()}") ${mid?10:0} ${mid?10:0}, default`}}}
 function raw(b){const v=new DataView(b),p=62+v.getUint32(34),w=v.getUint16(p),h=v.getUint16(p+2),px=new Uint8Array(b),c=el('canvas',{width:w,height:h}),x=c.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<w*h;i++){const k=px[p+12+i];if(k){im.data.set(PAL.subarray(k*4,k*4+3),i*4);im.data[i*4+3]=255}}x.putImageData(im,0,0);return c}
 const SN=[['shot','Выстрел'],['punch','Удар кулаком'],['load','Перезарядка'],['empty','Патроны кончились'],['hurtman','Человек ранен'],['dieman','Человек погиб'],['sting20','Удар маленького скорпиона'],['hurt20','Маленький скорпион ранен'],['die20','Маленький скорпион погиб'],['sting21','Удар большого скорпиона'],['hurt21','Большой скорпион ранен'],['die21','Большой скорпион погиб'],['open','Сундук открылся'],['close','Сундук закрылся'],['take','Вещь взята'],['beer','Пиво'],['button','Кнопка'],['wind','Ветер, иногда сам по себе']];
 let sfx=new Map,playing=null;const tone=(n,box)=>{const b=el('button',{textContent:n},box);b.onclick=async()=>{const e=sfx.get(n);if(!e)return;try{playing?.stop()}catch{}try{playing=DWSnd.one(await read(e.file,e),n)}catch(x){$('sc').textContent='Не играет: '+x.message}}};
 function sounds(){const on=sfx.size>0;$('sw').hidden=!on;$('sm').textContent=on?'Нажми на имя, чтобы услышать. Эти звуки игра берёт из твоего файла. Шагов в списке нет: в оригинале их тоже нет.':'Нужен файл fo_sound.zip: добавь его кнопкой «Добавить архивы» вверху.';if(!on)return;const g=$('sg');g.textContent='';for(const[k,t]of SN){const tr=el('tr',{},g);el('td',{textContent:t},tr);const td=el('td',{},tr),r=el('div',{className:'row'},td);r.style.margin=0;for(const n of DWSnd.FILES[k])if(sfx.has(n))tone(n,r)}find()}
 function find(){const q=$('sf').value.trim().toLowerCase(),L=[...sfx.keys()].filter(n=>n.includes(q)).sort();$('sc').textContent=`Найдено ${L.length}`+(L.length>60?', показаны первые 60':'');$('sl').textContent='';L.slice(0,60).forEach(n=>tone(n,$('sl')))}$('sf').oninput=find;
-const KEYS=[["Правая кнопка, M","Следующий курсор",1,"+"],["A","Курсор атаки",1,"+"],["B","Сменить оружие в руках",0,"+Пистолет или кулаки"],["N","Режим оружия: обычный, прицельный, перезарядка",1,"+Только обычный и прицельный"],["G","Поднять то, что под ногами",0,"+Обыскать ближайшее тело или сундук"],["I","Инвентарь",1,"+"],["Home","Камера к герою",1,"+И пробел тоже"],["Стрелки, край экрана","Двигать карту",1,"+"],["Колесо, PageUp, PageDown, Z","Приблизить и отдалить",1,"+"],["< и >","Повернуться на месте",1,"+"],["Esc","Снять курсор атаки, закрыть окно, меню",1,"+Вместо меню список клавиш"],["F1","Справка",1,"+Список клавиш"],["F4","Поле чата",0,"+И Enter"],["F6","Имена игроков",0,"+"],["F8","Прокрутка у края экрана",1,"+"],["F11","Полный экран",1,"+"],["Ctrl и + или −","Громкость звука",1,"+Если добавлен fo_sound.zip"],["5","Первая помощь",1,"+Перевязка бинтом"],["1, H","Красться",1,"-Пока 1, 2, 3 выбирают курсор"],["2, 3, 4, 6, 7, 8","Взлом, кража, ловушки, доктор, наука, ремонт",1,"-Нет навыков"],["C","Персонаж",1,"-"],["P","Пип-бой",1,"-"],["F","Сборка предметов",1,"-"],["S","Панель навыков",1,"-"],["O","Меню",1,"-Есть Esc"],["/","Игровое время",1,"-Времени суток нет"],["Tab","Следующее поле ввода",1,"-Полей пока нет"],["Shift и + или −","Громкость музыки",1,"-Музыки нет"],["F12","Свернуть окно",1,"-Делает компьютер"],["F2, F3","Сохранить лог, снимок экрана",0,"-Делает компьютер"],["F5","Большое окно сообщений",0,"-"],["T","Нет в справке. В коде: группы на карте мира",1,"+Забрать всё из окна"],["R","Нет такой, перезарядка кнопкой",2,"+Перезарядить"],["Shift","Нет такой",2,"+Бег, пока держишь"],["Alt","Нет такой",2,"+Число шагов до гекса"]];
+const CTL=[['Клик по земле','Идти','Идти'],['Двойной клик','Бежать','Бежать'],['Shift и клик','Бежать','Бежать'],['Держать Shift над гексом','Ничего не показывает','Число шагов до гекса'],['Держать Alt над гексом','Число шагов до гекса, не очки действия','Ничего не показывает'],['Правая кнопка','Следующий курсор: обычный, идти, атака','Следующий курсор'],['Колесо','Приблизить и отдалить','Приблизить и отдалить'],['Цена шага','Бесплатно','Бесплатно в реальном времени'],['Цена бега','0,33 очка действия за гекс, всего очков 10','Бесплатно в реальном времени']];
+for(const[a,b,c]of CTL){const tr=el('tr',{},$('cl'));el('td',{},tr).append(el('b',{textContent:a}));el('td',{textContent:b},tr);el('td',{textContent:c},tr)}
+const KEYS=[["Правая кнопка, M","Следующий курсор",1,"+"],["A","Курсор атаки",1,"+"],["B","Сменить оружие в руках",0,"+Пистолет или кулаки"],["N","Режим оружия: обычный, прицельный, перезарядка",1,"+Только обычный и прицельный"],["G","Поднять то, что под ногами",0,"+Обыскать ближайшее тело или сундук"],["I","Инвентарь",1,"+"],["Home","Камера к герою",1,"+И пробел тоже"],["Стрелки, край экрана","Двигать карту",1,"+"],["Колесо, PageUp, PageDown, Z","Приблизить и отдалить",1,"+"],["< и >","Повернуться на месте",1,"+"],["Esc","Снять курсор атаки, закрыть окно, меню",1,"+Вместо меню список клавиш"],["F1","Справка",1,"+Список клавиш"],["F4","Поле чата",0,"+И Enter"],["F6","Имена игроков",0,"+"],["F8","Прокрутка у края экрана",1,"+"],["F11","Полный экран",1,"+"],["Ctrl и + или −","Громкость звука",1,"+Если добавлен fo_sound.zip"],["5","Первая помощь",1,"+Перевязка бинтом"],["1, H","Красться",1,"-Пока 1, 2, 3 выбирают курсор"],["2, 3, 4, 6, 7, 8","Взлом, кража, ловушки, доктор, наука, ремонт",1,"-Нет навыков"],["C","Персонаж",1,"-"],["P","Пип-бой",1,"-"],["F","Сборка предметов",1,"-"],["S","Панель навыков",1,"-"],["O","Меню",1,"-Есть Esc"],["/","Игровое время",1,"-Времени суток нет"],["Tab","Следующее поле ввода",1,"-Полей пока нет"],["Shift и + или −","Громкость музыки",1,"-Музыки нет"],["F12","Свернуть окно",1,"-Делает компьютер"],["F2, F3","Сохранить лог, снимок экрана",0,"-Делает компьютер"],["F5","Большое окно сообщений",0,"-"],["T","Нет в справке. В коде: группы на карте мира",1,"+Забрать всё из окна"],["R","Нет такой, перезарядка кнопкой",2,"+Перезарядить"],["Shift","В справке нет. В коде: бег и число шагов до гекса",1,"+Бег, пока держишь"],["Alt","Нет такой",2,"+Число шагов до гекса"]];
 for(const[k,a,c,b]of KEYS){const tr=el('tr',{},$('kt'));el('td',{},tr).append(el('b',{textContent:k}));el('td',{textContent:a},tr);el('td',{innerHTML:c===2?'':c?'<span class="ok">Работает</span>':'<span class="bad">Отключено</span>'},tr);el('td',{innerHTML:(b[0]==='+'?'<span class="ok">Есть</span>':'<span class="bad">Пока нет</span>')+(b.length>1?'. '+b.slice(1):'')},tr)}
 /* archives */
 const st=$('st'),kept=()=>{$('mm').hidden=!had.size;$('mt').textContent='Запомнены в этом браузере: '+[...had].join(', ')+'.'};

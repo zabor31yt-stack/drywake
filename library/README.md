@@ -7,3 +7,4 @@ A page where everything we draw stands next to the original: figures by movement
 - The originals are not here and must not be added. `remote.js` asks for single pictures straight from the public TLA repository, by the offsets in `ranges.json` (pinned revision, checksum, browser cache). Other sets and sounds are picked by hand and stay in the browser.
 - Without `ranges.json` or network the page falls back to archives picked by hand.
 - The game server carries a copy for old phones at `/frames/`, made by `game/tools/frames.py`. It never loads originals by itself: that server is public.
+- `phone/`: the ready copy for the game server and its checksums. After a change of the page run `game/tools/frames.py`, put the result here and refresh `files.sha256`. `engine-trial/server/update-library.sh COMMIT` puts it on the server without stopping the game.
