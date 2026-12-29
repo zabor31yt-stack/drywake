@@ -11,8 +11,7 @@ body{margin:0;background:#1d1915;color:#ece2d0;font:16px/1.5 system-ui,sans-seri
 .s{font-size:21px}.man{height:140px;display:flex;align-items:flex-end}
 .o{filter:drop-shadow(1px 0 0 var(--o)) drop-shadow(-1px 0 0 var(--o)) drop-shadow(0 1px 0 var(--o)) drop-shadow(0 -1px 0 var(--o))}
 .log{padding:12px 16px;max-width:360px}
-.p{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin:12px 0}
-.p label{display:flex;align-items:center;gap:8px}.p span{flex:1}
+.f{display:flex;gap:6px;justify-content:center}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 input,select,button{font:inherit;color:inherit;background:#2b241c;border:1px solid #453b30;border-radius:4px;padding:5px 8px;min-height:36px}
 input[type=color]{width:44px;padding:2px}input[type=text]{width:96px}
 table{border-collapse:collapse}td,th{border-top:1px solid #453b30;padding:5px 10px 5px 0;text-align:left;vertical-align:top}
@@ -20,10 +19,10 @@ table{border-collapse:collapse}td,th{border-top:1px solid #453b30;padding:5px 10
 <h1>Цвета и обводки</h1>
 <p>Набросок: наши фигурки и земля Drywake. Это не кадр из игры, шрифт не игровой. Выбор цвета меняет только эту страницу.</p>
 <p><label>Набор: <select id="set"></select></label> <button id="copy">Скопировать мои цвета</button> <span id="msg"></span></p>
-<div class="p" id="pick"></div>
 <div class="g" id="cells"></div>
-<h2>Окно чата</h2><div class="log t" id="log"></div>
+<h2>Окно чата</h2><div class="row"><div class="log t" id="log"></div><div id="pick-cn"></div></div>
 <h2>Обводки фигур</h2><p>Так в коде движка Цвета 2016 года. В Drywake обводок по этим правилам пока нет.</p>
+<div class="row"><div class="c" id="edge-op"></div><div class="c" id="edge-ob"></div></div>
 <table><tr><th>Когда</th><th>Кого обводит</th><th>Зачем</th></tr>
 <tr><td>Ты взял оружие в прицел</td><td>всех живых, кроме тебя</td><td>видно цели: игрок жёлтый, бот красный</td></tr>
 <tr><td>Пошаговый бой</td><td>того, чей сейчас ход</td><td>видно, кто ходит</td></tr>
@@ -45,14 +44,14 @@ let cur={...tla},chosen=names[0];
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d){for(const[k]of roles)if(ok(d.cur[k]))cur[k]=d.cur[k].toUpperCase();if(names.includes(d.chosen)||d.chosen===CUSTOM)chosen=d.chosen}}catch(e){}
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 for(const n of[...names,CUSTOM])$('set').append(new Option(n,n));
-const cells=[['np','Игрок','Ник игрока','op'],['nb','Бот','Ник бота','ob'],['say','Привет!','Обычная речь'],['wh','...тихо...','Шёпот'],['sh','!!!СТОЙ!!!','Крик'],['em','**танцует**','Действие']];
-const paint=[];
-cells.forEach(([k,text,cap,o],i)=>{const c=el('div','c'),s=el('div','t s',text),m=el('div','man'),img=el('img',o?'o':''),code=el('div','t');img.src='chat/man'+i+'.png';img.alt='';m.append(img);c.append(s,m,el('div','t',cap),code);$('cells').append(c);
-paint.push(()=>{s.style.color=cur[k];code.textContent=cur[k]+(o?' · обводка '+cur[o]:'');if(o)img.style.setProperty('--o',cur[o])})});
+const paint=[],fields={};
+function picker(k){const l=el('div','f'),p=el('input'),h=el('input'),label=roles.find(r=>r[0]===k)[1];p.type='color';h.type='text';h.maxLength=7;p.id='c-'+k;h.id='h-'+k;p.setAttribute('aria-label',label);h.setAttribute('aria-label',label+', код');l.append(p,h);fields[k]=[p,h];
+p.oninput=()=>change(k,p.value);h.oninput=()=>{let v=h.value.trim();if(v[0]!=='#')v='#'+v;if(ok(v))change(k,v,h)};h.onblur=()=>h.value=cur[k];return l}
+function figure(i,o){const m=el('div','man'),img=el('img',o?'o':'');img.src='chat/man'+i+'.png';img.alt='';m.append(img);if(o)paint.push(()=>img.style.setProperty('--o',cur[o]));return m}
+[['np','Игрок','op'],['nb','Бот','ob'],['say','Привет!'],['wh','...тихо...'],['sh','!!!СТОЙ!!!'],['em','**танцует**']].forEach(([k,text,o],i)=>{const c=el('div','c'),n=el('div','t s',text);c.append(n,figure(i,o),picker(k));$('cells').append(c);paint.push(()=>n.style.color=cur[k])});
+['op','ob'].forEach((o,i)=>$('edge-'+o).append(figure(i,o),picker(o)));
+$('pick-cn').append(picker('cn'));
 for(const[n,x,k]of[['Евгений','Привет!','say'],['Lott','...тихо...','wh'],['?','!!!СТОЙ!!!','sh'],['Евгений','**танцует**','em']]){const d=el('div'),a=el('span','','• '+n+': '),b=el('span','',x);d.append(a,b);$('log').append(d);paint.push(()=>{a.style.color=cur.cn;b.style.color=cur[k]})}
-const fields={};
-for(const[k,label]of roles){const l=el('label'),p=el('input'),h=el('input');p.type='color';h.type='text';h.maxLength=7;p.id='c-'+k;h.id='h-'+k;h.setAttribute('aria-label',label+', код');l.append(el('span','',label),p,h);$('pick').append(l);fields[k]=[p,h];
-p.oninput=()=>change(k,p.value);h.oninput=()=>{let v=h.value.trim();if(v[0]!=='#')v='#'+v;if(ok(v))change(k,v,h)};h.onblur=()=>h.value=cur[k]}
 function change(k,v,typing){cur[k]=v.toUpperCase();chosen=CUSTOM;show(typing)}
 function show(typing){$('set').value=chosen;$('msg').textContent='';for(const[k]of roles){const[p,h]=fields[k];p.value=cur[k].toLowerCase();if(h!==typing)h.value=cur[k]}paint.forEach(f=>f());try{localStorage.setItem(KEY,JSON.stringify({cur,chosen}))}catch(e){}}
 $('set').onchange=()=>{chosen=$('set').value;if(sets[chosen])cur={...sets[chosen]};show()};
