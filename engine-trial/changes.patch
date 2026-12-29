@@ -129,6 +129,19 @@ index 1482941..b134959 100644
      "Network.ServerPort": "4010",
      "Network.WebSocketPort": "4011",
      "Client.Language": "engl",
+diff --git a/Source/Client/Client.cpp b/Source/Client/Client.cpp
+index 17d6032..4296630 100644
+--- a/Source/Client/Client.cpp
++++ b/Source/Client/Client.cpp
+@@ -768,7 +768,7 @@ void ClientEngine::ProcessInputEvent(const InputEvent& ev)
+             OnMouseDown.Fire(MouseButton::WheelUp);
+             OnMouseUp.Fire(MouseButton::WheelUp);
+         }
+-        else {
++        else if (ev.MouseWheel.Delta < 0) {
+             OnMouseDown.Fire(MouseButton::WheelDown);
+             OnMouseUp.Fire(MouseButton::WheelDown);
+         }
 diff --git a/Source/Common/PropertiesSerializer.cpp b/Source/Common/PropertiesSerializer.cpp
 index 4439e49..e9191dc 100644
 --- a/Source/Common/PropertiesSerializer.cpp
@@ -211,6 +224,26 @@ index 3dd4eac..e0e0ad7 100644
          FO_VERIFY_AND_THROW(parse_result.ec == std::errc {} && parse_result.ptr == token_end.get() && std::isfinite(value), "Sprite geometry number contains invalid text", file_name, section_name, key, token);
          result.emplace_back(value);
      }
+diff --git a/Source/Common/WebRelated.cpp b/Source/Common/WebRelated.cpp
+index f4c6cf7..741ecd5 100644
+--- a/Source/Common/WebRelated.cpp
++++ b/Source/Common/WebRelated.cpp
+@@ -360,10 +360,15 @@ extern "C"
+ 
+         if (settings.Web.AutoResize) {
+             auto& screen_state {FO_NAMESPACE GetApp()->ScreenState};
++            const auto old_size {screen_state.Size};
+             FO_NAMESPACE WebRelated::ApplyWindowSettings(settings, screen_state);
+ 
+             const auto screen_width {screen_state.Size.width};
+             const auto screen_height {screen_state.Size.height};
++
++            // The settings above already wrote the new size, and SetScreenSize skips a size that is not new:
++            // the picture would keep the old size and be stretched. Let it see the change
++            screen_state.Size = old_size;
+             const auto screen_size {FO_NAMESPACE GetApp()->MainWindow.GetScreenSize()};
+ 
+             if (screen_size.width != screen_width || screen_size.height != screen_height) {
 diff --git a/Source/Essentials/StringUtils.cpp b/Source/Essentials/StringUtils.cpp
 index 1d0550f..d81f3bc 100644
 --- a/Source/Essentials/StringUtils.cpp
@@ -252,6 +285,161 @@ index 1d0550f..d81f3bc 100644
              return result.ec == std::errc() && parse_end == result.ptr && std::isfinite(value);
          }
      }
+diff --git a/Source/Frontend/Application.cpp b/Source/Frontend/Application.cpp
+index 1d91b25..0668322 100644
+--- a/Source/Frontend/Application.cpp
++++ b/Source/Frontend/Application.cpp
+@@ -32,6 +32,7 @@ struct Application::Context
+     vector<unique_ptr<HeadlessWindowStub>> NullWindowStubs {};
+     vector<InputEvent> EventsQueue {};
+     vector<InputEvent> NextFrameEventsQueue {};
++    float32_t WheelRest {};
+     unique_del_nptr<SDL_AudioStream> AudioStream {};
+     SDL_AudioSpec AudioSpec {};
+     AppAudio::AudioStreamCallback AudioStreamWriter {};
+@@ -1840,7 +1841,15 @@ void Application::BeginFrame()
+         } break;
+         case SDL_EVENT_MOUSE_WHEEL: {
+             InputEvent::MouseWheelEvent ev {};
+-            ev.Delta = iround<int32_t>(sdl_event.wheel.y);
++            // Trackpads send many small steps: collect them into whole ones instead of rounding each to zero
++            _ctx->WheelRest = sdl_event.wheel.y * _ctx->WheelRest < 0.0f ? sdl_event.wheel.y : _ctx->WheelRest + sdl_event.wheel.y;
++            ev.Delta = static_cast<int32_t>(_ctx->WheelRest);
++
++            if (ev.Delta == 0) {
++                break;
++            }
++
++            _ctx->WheelRest -= numeric_cast<float32_t>(ev.Delta);
+ 
+             ipos32 wheel_screen_pos {WindowPointToScreenPos(active_renderer, ScreenState.Size, make_nptr(SDL_GetWindowFromID(sdl_event.wheel.windowID)), sdl_event.wheel.mouse_x, sdl_event.wheel.mouse_y)};
+             switch_active_to_hovered_child(wheel_screen_pos);
+diff --git a/Source/Frontend/Rendering-OpenGL.cpp b/Source/Frontend/Rendering-OpenGL.cpp
+index e22fc64..26d7b6e 100644
+--- a/Source/Frontend/Rendering-OpenGL.cpp
++++ b/Source/Frontend/Rendering-OpenGL.cpp
+@@ -233,6 +233,16 @@ struct OpenGL_Renderer::Context
+     GLint UniformOffsetAlignment {1};
+     vector<uint8_t> UniformScratch {};
+ 
++    // Blocks already written since the last orphan: draws with equal uniforms share one upload
++    struct UniformUpload
++    {
++        size_t Offset {};
++        vector<uint8_t> Data {};
++    };
++    static constexpr size_t MaxUniformUploads {16};
++    vector<UniformUpload> UniformUploads {};
++    size_t UniformUploadNext {};
++
+     bool OGL_version_2_0 {};
+     bool OGL_vertex_buffer_object {};
+     bool OGL_framebuffer_object {};
+@@ -307,6 +317,7 @@ class OpenGL_DrawBuffer final : public RenderDrawBuffer
+     GLuint VertexBufObj {};
+     GLuint IndexBufObj {};
+     GLuint VertexArrObj {};
++    vector<vindex_t> UploadedIndices {};
+ 
+ private:
+     ptr<OpenGL_Renderer::Context> _ctx;
+@@ -570,7 +581,12 @@ void OpenGL_Renderer::Init(GlobalSettings& settings, ptr<const AppScreenState> s
+     if (GL_HAS_CTX(uniform_buffer_object, _ctx.get())) {
+         GL(glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &_ctx->UniformOffsetAlignment));
+         _ctx->UniformOffsetAlignment = std::max(_ctx->UniformOffsetAlignment, 1);
++        #if FO_WEB
++        // A partial write makes browsers over Metal copy the whole buffer, so keep it small
++        _ctx->UniformBumpCapacity = numeric_cast<size_t>(64 * 1024);
++#else
+         _ctx->UniformBumpCapacity = numeric_cast<size_t>(4 * 1024 * 1024); // 4 MB
++#endif
+         GL(glGenBuffers(1, &_ctx->UniformBumpBuf));
+         GL(glBindBuffer(GL_UNIFORM_BUFFER, _ctx->UniformBumpBuf));
+         GL(glBufferData(GL_UNIFORM_BUFFER, numeric_cast<GLsizeiptr>(_ctx->UniformBumpCapacity), nullptr, GL_DYNAMIC_DRAW));
+@@ -685,6 +701,8 @@ void OpenGL_Renderer::Present()
+         GL(glBufferData(GL_UNIFORM_BUFFER, numeric_cast<GLsizeiptr>(_ctx->UniformBumpCapacity), nullptr, GL_DYNAMIC_DRAW));
+         GL(glBindBuffer(GL_UNIFORM_BUFFER, 0));
+         _ctx->UniformBumpOffset = 0;
++        _ctx->UniformUploads.clear();
++        _ctx->UniformUploadNext = 0;
+     }
+ }
+ 
+@@ -1407,13 +1425,18 @@ void OpenGL_DrawBuffer::Upload(EffectUsage usage, optional<size_t> custom_vertic
+     GL(glBindBuffer(GL_ARRAY_BUFFER, 0));
+ 
+     // Fill index buffer
++    // Draws mostly repeat the same quad pattern, and a rewritten index buffer is very expensive in browsers over
++    // Metal (about 0.35 ms each), so indices the buffer already begins with are not sent again
+     auto upload_indices {custom_indices_size.value_or(IndCount)};
+-
+-    GL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, IndexBufObj));
+     auto source_indices {make_nptr(Indices.data())};
+     FO_VERIFY_AND_THROW(upload_indices == 0 || source_indices, "Index upload source pointer is null for a non-empty buffer");
+-    GL(glBufferData(GL_ELEMENT_ARRAY_BUFFER, upload_indices * sizeof(vindex_t), source_indices.get(), buf_type));
+-    GL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
++
++    if (upload_indices > UploadedIndices.size() || !std::equal(Indices.begin(), Indices.begin() + numeric_cast<ptrdiff_t>(upload_indices), UploadedIndices.begin())) {
++        GL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, IndexBufObj));
++        GL(glBufferData(GL_ELEMENT_ARRAY_BUFFER, upload_indices * sizeof(vindex_t), source_indices.get(), buf_type));
++        GL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
++        UploadedIndices.assign(Indices.begin(), Indices.begin() + numeric_cast<ptrdiff_t>(upload_indices));
++    }
+ 
+     // Vertex array
+     if (VertexArrObj == 0 && GL_HAS(vertex_array_object)) {
+@@ -1687,22 +1710,40 @@ void OpenGL_Effect::DrawBuffer(ptr<RenderDrawBuffer> dbuf, size_t start_index, o
+ #endif
+ 
+         if (!scratch.empty()) {
+-            // Rewind and re-specify (orphan) the bump storage when the draw does not fit — the
+-            // driver keeps the old storage alive for the already-issued draws that reference it
+-            size_t base_offset {(_ctx->UniformBumpOffset + alignment - 1) & ~(alignment - 1)};
++            size_t base_offset {};
++            auto known {std::ranges::find_if(_ctx->UniformUploads, [&](const auto& upload) { return upload.Data == scratch; })};
+ 
+-            if (base_offset + scratch.size() > _ctx->UniformBumpCapacity) {
+-                GL(glBindBuffer(GL_UNIFORM_BUFFER, _ctx->UniformBumpBuf));
+-                GL(glBufferData(GL_UNIFORM_BUFFER, numeric_cast<GLsizeiptr>(_ctx->UniformBumpCapacity), nullptr, GL_DYNAMIC_DRAW));
+-                base_offset = 0;
++            if (known != _ctx->UniformUploads.end()) {
++                base_offset = known->Offset;
+             }
+             else {
++                // Rewind and re-specify (orphan) the bump storage when the draw does not fit — the
++                // driver keeps the old storage alive for the already-issued draws that reference it
++                base_offset = (_ctx->UniformBumpOffset + alignment - 1) & ~(alignment - 1);
+                 GL(glBindBuffer(GL_UNIFORM_BUFFER, _ctx->UniformBumpBuf));
+-            }
+ 
+-            GL(glBufferSubData(GL_UNIFORM_BUFFER, numeric_cast<GLintptr>(base_offset), numeric_cast<GLsizeiptr>(scratch.size()), scratch.data()));
+-            GL(glBindBuffer(GL_UNIFORM_BUFFER, 0));
+-            _ctx->UniformBumpOffset = base_offset + scratch.size();
++                if (base_offset + scratch.size() > _ctx->UniformBumpCapacity) {
++                    FO_VERIFY_AND_THROW(scratch.size() <= _ctx->UniformBumpCapacity, "Uniform blocks of one draw exceed the uniform buffer");
++                    GL(glBufferData(GL_UNIFORM_BUFFER, numeric_cast<GLsizeiptr>(_ctx->UniformBumpCapacity), nullptr, GL_DYNAMIC_DRAW));
++                    base_offset = 0;
++                    _ctx->UniformUploads.clear();
++                    _ctx->UniformUploadNext = 0;
++                }
++
++                GL(glBufferSubData(GL_UNIFORM_BUFFER, numeric_cast<GLintptr>(base_offset), numeric_cast<GLsizeiptr>(scratch.size()), scratch.data()));
++                GL(glBindBuffer(GL_UNIFORM_BUFFER, 0));
++                _ctx->UniformBumpOffset = base_offset + scratch.size();
++
++                if (_ctx->UniformUploads.size() < OpenGL_Renderer::Context::MaxUniformUploads) {
++                    _ctx->UniformUploads.emplace_back(base_offset, scratch);
++                }
++                else {
++                    auto& slot {_ctx->UniformUploads[_ctx->UniformUploadNext]};
++                    slot.Offset = base_offset;
++                    slot.Data = scratch;
++                    _ctx->UniformUploadNext = (_ctx->UniformUploadNext + 1) % OpenGL_Renderer::Context::MaxUniformUploads;
++                }
++            }
+ 
+             for (size_t i {0}; i < max_uniform_blocks; i++) {
+                 if (block_sizes[i] != 0) {
 diff --git a/Source/Server/NetworkServer-Asio.cpp b/Source/Server/NetworkServer-Asio.cpp
 index cb05fed..835461b 100644
 --- a/Source/Server/NetworkServer-Asio.cpp

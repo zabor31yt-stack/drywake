@@ -86,9 +86,10 @@ void OnClientStart()
     Measure();
     FontOptions opt;
     opt.OutlineWidth = 2;
-    int[] range = {32, 126};
-    string[] body = {"Town/SairaSemiCondensed_700Bold.ttf"};
-    string[] head = {"Town/SairaStencilOne_400Regular.ttf"};
+    // English stays in Saira; letters it does not have (Cyrillic) come from Exo 2
+    int[] range = {32, 126, 0x401, 0x401, 0x410, 0x44F, 0x451, 0x451};
+    string[] body = {"Town/SairaSemiCondensed_700Bold.ttf", "Town/Exo2_700Bold_Cyrillic.ttf"};
+    string[] head = {"Town/SairaStencilOne_400Regular.ttf", "Town/Exo2_700Bold_Cyrillic.ttf"};
     Game.BindFont(FontType::Small, body, int(15 * U), opt, range);
     Game.BindFont(FontType::Big, body, int(20 * U), opt, range);
     Game.BindFont(FontType::Title, head, int(26 * U), opt, range);

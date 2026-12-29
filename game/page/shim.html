@@ -42,28 +42,23 @@
   <button id="dw-full" type="button" hidden style="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:8;padding:8px 14px;font:15px/1.2 sans-serif;color:#e9dfcd;background:rgba(24,19,15,.85);border:1px solid #6e543a;cursor:pointer">Full screen</button>
   <script>
     (function () {
-      var root = document.documentElement, btn = document.getElementById('dw-full'), off = false;
+      var root = document.documentElement, btn = document.getElementById('dw-full');
       var canvas = document.getElementById('canvas');
       function full() { return document.fullscreenElement || document.webkitFullscreenElement; }
       var ask = root.requestFullscreen || root.webkitRequestFullscreen;
       function go() { try { var p = ask.call(root, { navigationUI: 'hide' }); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} canvas.focus(); }
       function show() { btn.hidden = !ask || !!full(); }
-      try { off = sessionStorage.getItem('dw.window') === '1'; } catch (e) {}
       // F11 as in the original
       window.addEventListener('keydown', function (e) {
         if (e.key !== 'F11' || !ask) { return; }
         e.preventDefault(); e.stopPropagation();
-        if (full()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { off = false; go(); }
+        if (full()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { go(); }
       }, true);
       if (ask) {
         show();
-        btn.addEventListener('click', function () { off = false; try { sessionStorage.removeItem('dw.window'); } catch (e) {} go(); });
-        // the first click in the game opens full screen; leaving it once is remembered for this tab
-        canvas.addEventListener('click', function () { if (!off && !full()) { off = true; go(); } });
-        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, function () {
-          if (!full()) { off = true; try { sessionStorage.setItem('dw.window', '1'); } catch (e) {} }
-          show();
-        }); });
+        // full screen opens only by this button or F11, never by itself
+        btn.addEventListener('click', go);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, show); });
       }
       // the cursor left the game (browser tabs, another window): pull it off the edge so the camera stops
       canvas.addEventListener('mouseleave', function (e) {
