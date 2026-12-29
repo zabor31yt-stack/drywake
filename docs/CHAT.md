@@ -26,10 +26,15 @@
 
 ## Цвет ника
 
-Голубой ник игрока есть только в новой версии. В [версии 2016 года](https://github.com/cvet/fonline-tla/blob/fff3a39/TLA/Scripts/ClientMain.fos#L219-L227) у игроков и персонажей был один общий цвет ника. Цвета реплик там те же, что сейчас.
+- Исходный, версия 2016 года: **серый #C1C1CD у игрока и у бота** (при обычной яркости). [Цвет в движке](https://github.com/cvet/fonline/blob/836d3f112b4f56c35d9b4081267ef204ea3d31f7/Source/SpriteManager.h#L38), [где применяется](https://github.com/cvet/fonline/blob/836d3f112b4f56c35d9b4081267ef204ea3d31f7/Source/CritterCl.cpp#L1614).
+- Различались контуры: у игрока жёлтый, у остальных красный. Карма делала ник игрока светлее. Игрок мог вручную раскрасить ники знакомых. [Код](https://github.com/cvet/fonline-tla/blob/fff3a39/TLA/Scripts/ClientMain.fos#L219-L227).
+- В новой версии у игрока голубой #68DEFF, у бота тот же серый.
 
-- Игрок: светло-голубой #68DEFF, при хорошей карме чуть светлее.
-- Персонаж игры: серый #C1C1CD.
+Старше 2016 года кода в репозитории игры нет.
+
+## Окно сообщений
+
+Встроено в нижнюю панель интерфейса, есть кнопка «развернуть» и фильтры разговора и боя. Строка: точка, зелёное имя, реплика своим цветом. [Разметка окна](https://github.com/cvet/fonline-tla/blob/fff3a39/TLA/Gui/Game.fogui).
 
 Где в коде заданы цвета: [ник игрока](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/ColorExt.fos#L7), [ник персонажа](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/Core/Color.fos#L7), [реплики](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Texts/Game.russ.fotxt#L103-L106). Наглядно: `library/chat.html`.
 
