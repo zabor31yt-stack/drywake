@@ -1,4 +1,8 @@
   <style>#dw-art[hidden],[hidden]{display:none!important}</style>
+  <script>
+    // name and look are chosen before every entry: a reload, a reconnect or an old link goes back to the start page
+    if (location.hash === '#go') { history.replaceState(null, '', location.pathname + location.search); } else { location.replace('./'); }
+  </script>
   <script src="cursors.js"></script>
   <script src="sound.js"></script>
   <script>
