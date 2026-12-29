@@ -1,14 +1,61 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drywake: цвета и обводки</title><style>
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Drywake: цвета и обводки</title>
+<meta name="claude:search" content="Colour try-out page for the Drywake game: name labels, speech, figure outlines and a chat window, with ready colour sets and custom hex codes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
 body{margin:0;background:#1d1915;color:#ece2d0;font:16px/1.5 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:24px 16px}a{color:#e08a5e}
-.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.c{background:#483c2d;border-radius:6px;padding:28px 12px 12px;text-align:center}
-.s{font-weight:700;font-size:22px;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;min-height:64px}</style></head><body><main>
-<h1>Цвета реплик у Цвета</h1><p>Набросок: наши фигурки и земля Drywake, цвета реплик из FOnline: The Life After. Это не кадр из игры, шрифт не игровой.</p><p><img src="chat.png" alt="Цвета ников и реплик" style="max-width:100%"></p><p><img src="chat-window.png" alt="Окно чата, набросок" style="max-width:100%"></p><h2>Обводки фигур</h2><p>Так в коде движка Цвета 2016 года. В Drywake обводок по этим правилам пока нет.</p><p><img src="chat-contour.png" alt="Жёлтая обводка у игрока, красная у бота" style="max-width:100%"></p>
-<table style="border-collapse:collapse"><tr><th align="left">Когда</th><th align="left">Кого обводит</th><th align="left">Зачем</th></tr>
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.c,.log{background:#8a755c url(chat/ground.jpg);border-radius:6px}
+.c{padding:10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.t{font-weight:700;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 3px #000;color:#fff}
+.s{font-size:21px}.man{height:140px;display:flex;align-items:flex-end}
+.o{filter:drop-shadow(1px 0 0 var(--o)) drop-shadow(-1px 0 0 var(--o)) drop-shadow(0 1px 0 var(--o)) drop-shadow(0 -1px 0 var(--o))}
+.log{padding:12px 16px;max-width:360px}
+.p{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin:12px 0}
+.p label{display:flex;align-items:center;gap:8px}.p span{flex:1}
+input,select,button{font:inherit;color:inherit;background:#2b241c;border:1px solid #453b30;border-radius:4px;padding:5px 8px;min-height:36px}
+input[type=color]{width:44px;padding:2px}input[type=text]{width:96px}
+table{border-collapse:collapse}td,th{border-top:1px solid #453b30;padding:5px 10px 5px 0;text-align:left;vertical-align:top}
+</style></head><body><main>
+<h1>Цвета и обводки</h1>
+<p>Набросок: наши фигурки и земля Drywake. Это не кадр из игры, шрифт не игровой. Выбор цвета меняет только эту страницу.</p>
+<p><label>Набор: <select id="set"></select></label> <button id="copy">Скопировать мои цвета</button> <span id="msg"></span></p>
+<div class="p" id="pick"></div>
+<div class="g" id="cells"></div>
+<h2>Окно чата</h2><div class="log t" id="log"></div>
+<h2>Обводки фигур</h2><p>Так в коде движка Цвета 2016 года. В Drywake обводок по этим правилам пока нет.</p>
+<table><tr><th>Когда</th><th>Кого обводит</th><th>Зачем</th></tr>
 <tr><td>Ты взял оружие в прицел</td><td>всех живых, кроме тебя</td><td>видно цели: игрок жёлтый, бот красный</td></tr>
 <tr><td>Пошаговый бой</td><td>того, чей сейчас ход</td><td>видно, кто ходит</td></tr>
 <tr><td>Обзор города, кнопка «контуры»</td><td>всех</td><td>найти людей на карте</td></tr></table>
 <p>Колонку «Зачем» Claude вывел по смыслу, в коде причин не записано.</p>
-<p><a href="https://github.com/cvet/fonline/blob/836d3f112b4f56c35d9b4081267ef204ea3d31f7/Source/ClientInterface.cpp#L3401">прицел</a> · <a href="https://github.com/cvet/fonline-tla/blob/fff3a39/TLA/Scripts/ClientMain.fos#L220">жёлтый и красный</a></p>
 <h2>Откуда цвета</h2><ul>
-<li><a href="https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/ColorExt.fos#L7">ник игрока в новой версии (голубой)</a></li><li><a href="https://github.com/cvet/fonline/blob/836d3f112b4f56c35d9b4081267ef204ea3d31f7/Source/SpriteManager.h#L38">исходный серый ник</a></li><li><a href="https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/Core/Color.fos#L7">ник персонажа</a></li>
-<li><a href="https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Texts/Game.russ.fotxt#L103-L106">реплики четырёх видов</a></li></ul></main></body></html>
+<li><a href="https://github.com/cvet/fonline/blob/836d3f112b4f56c35d9b4081267ef204ea3d31f7/Source/SpriteManager.h#L38">серый ник, 2016</a></li>
+<li><a href="https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/ColorExt.fos#L7">голубой ник игрока, новая версия</a></li>
+<li><a href="https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Texts/Game.russ.fotxt#L103-L106">реплики четырёх видов</a></li>
+<li><a href="https://github.com/cvet/fonline-tla/blob/fff3a39/TLA/Scripts/ClientMain.fos#L220">жёлтая и красная обводка</a></li></ul>
+</main>
+<script>
+const roles=[['np','Ник игрока'],['nb','Ник бота'],['say','Обычная речь'],['wh','Шёпот'],['sh','Крик'],['em','Действие'],['op','Обводка игрока'],['ob','Обводка бота'],['cn','Имя в окне чата']];
+const tla={np:'#C1C1CD',nb:'#C1C1CD',say:'#F8F993',wh:'#00FFFF',sh:'#FF0000',em:'#FF00FF',op:'#AFAF00',ob:'#AF0000',cn:'#3CF800'};
+const sets={'Как у Цвета, 2016 (и моё предложение)':tla,'Как у Цвета, новая версия':{...tla,np:'#68DEFF',cn:'#50FF00'},
+'Drywake на сервере сейчас (обводки взяты у Цвета)':{...tla,np:'#F0C98A',nb:'#E9DFCD',say:'#FFF6E0',wh:'#FFF6E0',sh:'#FFF6E0',em:'#FFF6E0',cn:'#E9DFCD'}};
+const names=Object.keys(sets),CUSTOM='Свои цвета',KEY='drywake-colors',ok=v=>/^#[0-9a-f]{6}$/i.test(v);
+let cur={...tla},chosen=names[0];
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d){for(const[k]of roles)if(ok(d.cur[k]))cur[k]=d.cur[k].toUpperCase();if(names.includes(d.chosen)||d.chosen===CUSTOM)chosen=d.chosen}}catch(e){}
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+for(const n of[...names,CUSTOM])$('set').append(new Option(n,n));
+const cells=[['np','Игрок','Ник игрока','op'],['nb','Бот','Ник бота','ob'],['say','Привет!','Обычная речь'],['wh','...тихо...','Шёпот'],['sh','!!!СТОЙ!!!','Крик'],['em','**танцует**','Действие']];
+const paint=[];
+cells.forEach(([k,text,cap,o],i)=>{const c=el('div','c'),s=el('div','t s',text),m=el('div','man'),img=el('img',o?'o':''),code=el('div','t');img.src='chat/man'+i+'.png';img.alt='';m.append(img);c.append(s,m,el('div','t',cap),code);$('cells').append(c);
+paint.push(()=>{s.style.color=cur[k];code.textContent=cur[k]+(o?' · обводка '+cur[o]:'');if(o)img.style.setProperty('--o',cur[o])})});
+for(const[n,x,k]of[['Евгений','Привет!','say'],['Lott','...тихо...','wh'],['?','!!!СТОЙ!!!','sh'],['Евгений','**танцует**','em']]){const d=el('div'),a=el('span','','• '+n+': '),b=el('span','',x);d.append(a,b);$('log').append(d);paint.push(()=>{a.style.color=cur.cn;b.style.color=cur[k]})}
+const fields={};
+for(const[k,label]of roles){const l=el('label'),p=el('input'),h=el('input');p.type='color';h.type='text';h.maxLength=7;p.id='c-'+k;h.id='h-'+k;h.setAttribute('aria-label',label+', код');l.append(el('span','',label),p,h);$('pick').append(l);fields[k]=[p,h];
+p.oninput=()=>change(k,p.value);h.oninput=()=>{let v=h.value.trim();if(v[0]!=='#')v='#'+v;if(ok(v))change(k,v,h)};h.onblur=()=>h.value=cur[k]}
+function change(k,v,typing){cur[k]=v.toUpperCase();chosen=CUSTOM;show(typing)}
+function show(typing){$('set').value=chosen;$('msg').textContent='';for(const[k]of roles){const[p,h]=fields[k];p.value=cur[k].toLowerCase();if(h!==typing)h.value=cur[k]}paint.forEach(f=>f());try{localStorage.setItem(KEY,JSON.stringify({cur,chosen}))}catch(e){}}
+$('set').onchange=()=>{chosen=$('set').value;if(sets[chosen])cur={...sets[chosen]};show()};
+$('copy').onclick=()=>{const t=roles.map(([k,l])=>l+': '+cur[k]).join('\n');const fail=()=>{$('msg').textContent=t};try{navigator.clipboard.writeText(t).then(()=>$('msg').textContent='Скопировано, пришли мне в чат',fail)}catch(e){fail()}};
+show();
+</script></body></html>
