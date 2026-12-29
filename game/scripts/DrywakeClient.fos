@@ -1507,7 +1507,7 @@ void DrawTown()
         int x = ToSX(PosX(cr)); int y = ToSY(PosY(cr) - (crab ? (cr.Look == 21 ? 86.0f : 48.0f) : 70.0f));
         bool on = hover != null && hover == cr;
         // What someone says takes the place of their name, in the same font, as in the old games.
-        bool says = cr.SayUntil > Now; ucolor sayCol = ucolor(255, 246, 224, 255);
+        bool says = cr.SayUntil > Now; ucolor sayCol = ucolor(248, 249, 147, 255);
         if (cr.ProtoId == PlayerPid) { Centered(says ? cr.SayText : cr.Nick, x, y, FontType::Small, says ? sayCol : (cr == Chosen ? ucolor(240, 201, 138, 255) : ucolor(159, 208, 200, 255))); }
         else if (cr.ProtoId == FolkPid) {
             if (says) { Centered(cr.SayText, x, y, FontType::Small, sayCol); }
