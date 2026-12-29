@@ -1205,8 +1205,11 @@ void DrawMan(Critter cr, int alpha)
     if (path != null) { cr.AnimRun = path.GetSpeed(); }
     if (step > 0.02f) {
         cr.AnimMove = Now;
-        // turns are smoothed a little, otherwise zigzag ways shake the figure
-        float vx = float(cr.AnimVX) * 0.8f + dx / step * 200.0f; float vy = float(cr.AnimVY) * 0.8f + dy / step * 200.0f;
+        // turns are smoothed a little, otherwise zigzag ways shake the figure.
+        // A turn back or sideways past a right angle is taken at once: the old heading would throw the figure off its hex
+        bool back = float(cr.AnimVX) * dx + float(cr.AnimVY) * dy < 0.0f;
+        float vx = back ? dx / step * 1000.0f : float(cr.AnimVX) * 0.8f + dx / step * 200.0f;
+        float vy = back ? dy / step * 1000.0f : float(cr.AnimVY) * 0.8f + dy / step * 200.0f;
         cr.AnimVX = int(vx); cr.AnimVY = int(vy);
     }
     bool beast = IsCrab(look);
