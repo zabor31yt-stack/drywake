@@ -29,6 +29,12 @@
 - Игрок: светло-голубой #68DEFF, при хорошей карме чуть светлее.
 - Персонаж игры: серый #C1C1CD.
 
+Где в коде заданы цвета: [ник игрока](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/ColorExt.fos#L7), [ник персонажа](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Scripts/Core/Color.fos#L7), [реплики](https://github.com/cvet/fonline-tla/blob/b9292d76f637c830643d4606c2ff4887272e61ed/Texts/Game.russ.fotxt#L103-L106). Наглядно: `library/chat.html`.
+
+## Как слышно крик на всю карту
+
+Сервер отправляет реплику всем игрокам на карте. Кто видит говорящего, видит текст над головой. Остальные читают его в окне сообщений, вместо имени там «?».
+
 ## Что в Drywake
 
 | | Есть | Нет |
